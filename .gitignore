@@ -1,0 +1,15 @@
+node_modules/
+
+# Database and runtime data (Members' data never goes in git)
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+.DS_Store
