@@ -11,6 +11,16 @@ Built for [ILMUcode: Jom Bina](https://hackathon.ilmu.ai/competitions/2) (YTL AI
 - [CONTEXT.md](CONTEXT.md): the terms this repo uses
 - [docs/adr/](docs/adr/): decisions and the reasons for them
 
+## Running locally
+
+See [`.env.example`](.env.example) for the available environment variables.
+
+```bash
+bun install
+cp .env.example .env
+bun dev
+```
+
 ## Credits
 
 Built with ILMUcode and other AI coding tools. Runs on Bun, Hono and SQLite. Task drafting uses the ILMU API.

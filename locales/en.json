@@ -1,0 +1,23 @@
+{
+  "app.tagline": "Split a group assignment fairly, and show who did what.",
+  "nav.sign_in": "Sign in",
+  "nav.account": "Account",
+  "landing.step_upload": "Upload or paste the assignment brief. AI drafts the Tasks, each with Effort points.",
+  "landing.step_share": "Send one link to your group, then press \"Suggest a fair split\".",
+  "landing.step_receipt": "Claim and finish Tasks. The Receipt shows who did what.",
+  "landing.start": "Start a Group",
+  "footer.privacy": "Privacy",
+  "footer.source": "Source code",
+  "common.back_home": "Back to the start page",
+  "error.page_title": "Something went wrong",
+  "error.bad_request": "Something in that request wasn't right.",
+  "error.bad_origin": "This request came from another site, so it was blocked.",
+  "error.bad_content_type": "This request was sent in a format the app doesn't accept.",
+  "error.invalid_field": "Check the \"{field}\" field and try again.",
+  "error.invalid_display_name": "Display name must be 1 to 40 characters.",
+  "error.sign_in_required": "Sign in to continue.",
+  "error.payload_too_large": "That upload is too large. The limit is 10 MB.",
+  "error.rate_limited": "Too many requests. Please wait a bit and try again.",
+  "error.not_found": "We couldn't find that page.",
+  "error.internal": "Something went wrong on our side. Please try again."
+}

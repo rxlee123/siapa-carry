@@ -1,0 +1,40 @@
+import { join } from "node:path";
+import { Hono } from "hono";
+import { serveStatic } from "hono/bun";
+import { sessionMiddleware } from "./auth/session.ts";
+import { errorHandler, notFoundHandler } from "./http/errors.ts";
+import { requestGuard, requestLogger, securityHeaders } from "./http/security.ts";
+import { i18nMiddleware } from "./i18n.ts";
+import { renderErrorPage } from "./pages/error.tsx";
+import { healthzRoute } from "./routes/healthz.ts";
+import { landingRoute } from "./routes/landing.tsx";
+import type { AppEnv, Deps } from "./types.ts";
+
+const PUBLIC_DIR = join(import.meta.dir, "..", "public");
+const ASSETS_DIR = join(import.meta.dir, "..", "assets");
+
+export function createApp(deps: Deps): Hono<AppEnv> {
+  const app = new Hono<AppEnv>();
+
+  app.use("*", async (c, next) => {
+    c.set("deps", deps);
+    await next();
+  });
+  app.use("*", requestLogger());
+  app.use("*", securityHeaders());
+  app.use("*", i18nMiddleware());
+  app.use("*", requestGuard());
+  app.use("*", sessionMiddleware());
+
+  app.get("/icon.svg", serveStatic({ root: ASSETS_DIR }));
+  app.get("/style.css", serveStatic({ root: PUBLIC_DIR }));
+  app.get("/app.js", serveStatic({ root: PUBLIC_DIR }));
+
+  app.route("/", healthzRoute);
+  app.route("/", landingRoute);
+
+  app.onError(errorHandler(renderErrorPage));
+  app.notFound(notFoundHandler(renderErrorPage));
+
+  return app;
+}
