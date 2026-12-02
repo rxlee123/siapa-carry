@@ -13,17 +13,56 @@ export function LandingPage({ locale, t, account }: LandingPageProps) {
   return (
     <Layout locale={locale} t={t} account={account}>
       <section class="hero">
-        <h1>{instance.name}</h1>
-        <p class="lead">{t("app.tagline")}</p>
-        <div class="actions">
-          <form method="post" action="/sample" data-sample-start data-request-error={t("error.internal")}>
-            <button class="button button-primary" type="submit">{t("landing.try_sample")}</button>
-          </form>
-          <a class="button button-secondary" href="/new">
-            {t("landing.start")}
-          </a>
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <h1>{instance.name}</h1>
+            <p class="lead">{t("app.tagline")}</p>
+            <div class="actions">
+              <form method="post" action="/sample" data-sample-start data-request-error={t("error.internal")}>
+                <button class="button button-primary" type="submit">{t("landing.try_sample")}</button>
+              </form>
+              <a class="button button-secondary" href="/new">
+                {t("landing.start")}
+              </a>
+            </div>
+            <p class="form-feedback" role="status" data-sample-feedback />
+          </div>
+
+          <aside class="hero-preview" aria-hidden="true">
+            <div class="hero-preview-head">
+              <span class="hero-preview-title">{t("effort.heading")}</span>
+              <span class="hero-preview-total">{t("effort.total", { points: 16 })}</span>
+            </div>
+            <svg class="effort-bar hero-preview-bar" viewBox="0 0 100 10" preserveAspectRatio="none">
+              <rect class="effort-color-0" x="0" y="0" width="25" height="10" />
+              <rect class="effort-color-1" x="25" y="0" width="25" height="10" />
+              <rect class="effort-color-2" x="50" y="0" width="25" height="10" />
+              <rect class="effort-color-3" x="75" y="0" width="25" height="10" />
+            </svg>
+            <ul class="hero-preview-list">
+              <li>
+                <span class="effort-swatch effort-color-0" />
+                <span class="hero-preview-name">Aisyah</span>
+                <span class="hero-preview-share">25%</span>
+              </li>
+              <li>
+                <span class="effort-swatch effort-color-1" />
+                <span class="hero-preview-name">Wei Jie</span>
+                <span class="hero-preview-share">25%</span>
+              </li>
+              <li>
+                <span class="effort-swatch effort-color-2" />
+                <span class="hero-preview-name">Priya</span>
+                <span class="hero-preview-share">25%</span>
+              </li>
+              <li>
+                <span class="effort-swatch effort-color-3" />
+                <span class="hero-preview-name">Amirul</span>
+                <span class="hero-preview-share">25%</span>
+              </li>
+            </ul>
+          </aside>
         </div>
-        <p class="form-feedback" role="status" data-sample-feedback />
       </section>
 
       <ol class="steps">

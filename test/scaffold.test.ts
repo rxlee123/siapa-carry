@@ -70,6 +70,9 @@ describe("scaffold smoke tests", () => {
     const icon = await app.request("/icon.svg");
     expect(icon.status).toBe(200);
     expect(icon.headers.get("content-type")).toContain("image/svg+xml");
+
+    const font = await app.request("/fonts/plus-jakarta-sans-latin.woff2");
+    expect(font.status).toBe(200);
   });
 });
 
