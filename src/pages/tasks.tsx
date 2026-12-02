@@ -53,11 +53,16 @@ function TaskButton({ action, label, position }: { action: string; label: string
   );
 }
 
+const EVIDENCE_FILE_ACCEPT = ".pdf,.docx,.pptx,.xlsx,.zip,.txt,.md,.csv,image/png,image/jpeg,image/webp";
+
 function EvidenceForm({ mode, url, t }: { mode: "finish" | "evidence"; url: string | null; t: Translate }) {
   return (
     <form class="task-evidence-form" method="post" data-task-form={mode}>
       <label class="field"><span>{t("task.evidence_optional")}</span>
         <input type="text" inputmode="url" name="evidenceUrl" value={url ?? ""} maxlength={500} />
+      </label>
+      <label class="field"><span>{t("task.evidence_file")}</span>
+        <input type="file" name="evidenceFile" accept={EVIDENCE_FILE_ACCEPT} />
       </label>
       <button class="button button-primary" type="submit" disabled>{t(mode === "finish" ? "task.done" : "task.save_evidence")}</button>
       <p class="form-feedback" role="status" data-task-evidence-feedback />
@@ -155,7 +160,8 @@ export function GroupTasks({ tasks, viewer, members, splitSummary, t, draft, isS
       data-accept={t("task.accept")} data-decline={t("task.decline")} data-finish={t("task.done")} data-reopen={t("task.reopen")}
       data-edit={t("task.edit")} data-assign={t("task.assign")} data-delete={t("task.delete")}
       data-move-up={t("task.move_up")} data-move-down={t("task.move_down")} data-confirm-delete={t("task.confirm_delete")}
-      data-evidence-optional={t("task.evidence_optional")} data-evidence-link={t("task.evidence")}
+      data-evidence-optional={t("task.evidence_optional")} data-evidence-file={t("task.evidence_file")}
+      data-evidence-uploading={t("task.evidence_uploading")} data-evidence-link={t("task.evidence")}
       data-evidence-self-reported={t("task.self_reported")} data-edit-evidence={t("task.edit_evidence")}
       data-save-evidence={t("task.save_evidence")} data-evidence-saved={t("task.evidence_saved")}
       data-undo={t("task.undo")} data-released={t("task.released")} data-reopened={t("task.reopened")}
@@ -184,7 +190,23 @@ export function GroupTasks({ tasks, viewer, members, splitSummary, t, draft, isS
       </>}
       <div class="task-notices" data-task-notices />
       <p class="form-feedback" role="status" data-task-feedback />
+      <label class="task-filter" for="task-member-filter" hidden={tasks.length === 0}>
+        <span>{t("task.filter_by_member")}</span>
+        <select
+          id="task-member-filter"
+          data-task-filter
+          data-filter-all={t("task.filter_all")}
+          data-filter-unclaimed={t("task.filter_unclaimed")}
+        >
+          <option value="all">{t("task.filter_all")}</option>
+          <option value="unclaimed">{t("task.filter_unclaimed")}</option>
+          {members.map((member) => (
+            <option key={member.id} value={member.id}>{member.displayName}</option>
+          ))}
+        </select>
+      </label>
       <p class="muted" data-tasks-empty hidden={tasks.length !== 0}>{t("group.no_tasks")}</p>
+      <p class="muted" data-tasks-filter-empty hidden>{t("task.filter_empty")}</p>
       <ul class="group-list task-list" data-group-tasks>
         {tasks.map((task, index) => <TaskRow key={task.id} task={task} index={index} length={tasks.length} isLeader={viewer.isLeader} t={t} />)}
       </ul>

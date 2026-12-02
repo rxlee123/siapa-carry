@@ -1234,6 +1234,29 @@ a:hover {
 }
 
 /* Task ledger */
+.task-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.task-filter select {
+  min-height: 40px;
+  min-width: 11rem;
+  padding: 6px 12px;
+  font: inherit;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 .task-list {
   margin-top: 14px;
 }

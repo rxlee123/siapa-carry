@@ -372,17 +372,41 @@
     input.maxLength = 500;
     input.defaultValue = url;
     label.append(element("span", null, labels.evidenceOptional), input);
+    const fileLabel = element("label", "field");
+    const fileInput = element("input");
+    fileInput.type = "file";
+    fileInput.name = "evidenceFile";
+    fileInput.accept = ".pdf,.docx,.pptx,.xlsx,.zip,.txt,.md,.csv,image/png,image/jpeg,image/webp";
+    fileLabel.append(element("span", null, labels.evidenceFile || ""), fileInput);
     const submit = element("button", "button button-primary", mode === "finish" ? labels.finish : labels.saveEvidence);
     submit.type = "submit";
     const feedback = element("p", "form-feedback");
     feedback.dataset.taskEvidenceFeedback = "";
     feedback.setAttribute("role", "status");
-    form.append(label, submit, feedback);
+    form.append(label, fileLabel, submit, feedback);
     if (mode === "finish") return form;
     const details = element("details", "task-evidence-editor");
     details.dataset.taskEvidenceEditor = "";
     details.append(element("summary", null, labels.editEvidence), form);
     return details;
+  }
+
+  function applyTaskFilter(section) {
+    const filter = section.querySelector("[data-task-filter]");
+    const list = section.querySelector("[data-group-tasks]");
+    const emptyFilter = section.querySelector("[data-tasks-filter-empty]");
+    const rows = Array.from(list.children);
+    const wrapper = filter?.closest(".task-filter");
+    if (wrapper) wrapper.hidden = rows.length === 0;
+    const value = filter ? filter.value : "all";
+    let visible = 0;
+    for (const row of rows) {
+      const holder = row.dataset.holder || "";
+      const matches = value === "all" || (value === "unclaimed" ? !holder : holder === value);
+      row.hidden = !matches;
+      if (matches) visible++;
+    }
+    if (emptyFilter) emptyFilter.hidden = rows.length === 0 || visible > 0;
   }
 
   function renderTasks(section, tasks, isLeader) {
@@ -402,6 +426,7 @@
     for (const row of rows.values()) row.remove();
     if (focused !== document.activeElement && list.contains(focused)) focused.focus({ preventScroll: true });
     section.querySelector("[data-tasks-empty]").hidden = tasks.length !== 0;
+    applyTaskFilter(section);
   }
 
   function setupTaskControls(section, path, mutate, api) {
@@ -526,16 +551,26 @@
         });
       } else if (form.dataset.taskForm) {
         const id = form.closest("[data-task-id]").dataset.taskId;
-        const evidenceUrl = body.evidenceUrl.trim();
+        const fileInput = form.elements.evidenceFile;
+        const file = fileInput?.files?.[0];
+        let evidenceUrl = body.evidenceUrl.trim();
         const formFeedback = form.querySelector("[data-task-evidence-feedback]");
         void mutate(button, formFeedback, async () => {
+          if (file) {
+            if (labels.evidenceUploading) formFeedback.textContent = labels.evidenceUploading;
+            const uploadData = new FormData();
+            uploadData.append("file", file);
+            const uploaded = await api("POST", `${taskPath(id)}/evidence-file`, uploadData);
+            evidenceUrl = uploaded.url;
+            fileInput.value = "";
+          }
           if (form.dataset.taskForm === "finish") {
             await act(id, "finish", { evidenceUrl });
           } else {
             await api("PATCH", `${taskPath(id)}/evidence`, { evidenceUrl });
             const input = form.elements.evidenceUrl;
             input.defaultValue = evidenceUrl;
-            if (input.value === body.evidenceUrl) input.value = evidenceUrl;
+            input.value = evidenceUrl;
             formFeedback.textContent = labels.evidenceSaved;
           }
         });
@@ -544,22 +579,37 @@
 
     const assignment = editors.get("assign");
     assignment?.elements.status.addEventListener("change", () => syncHolder(assignment));
+    const filterSelect = section.querySelector("[data-task-filter]");
+    filterSelect?.addEventListener("change", () => applyTaskFilter(section));
+    applyTaskFilter(section);
     return {
       openManualEntry() {
         if (createEditor) openEditor("create", null, createButton);
       },
       updateHolderOptions(members) {
-        if (!assignment) return;
-        const select = assignment.elements.holderMemberId;
-        const current = select.value;
         const option = (value, text) => {
           const node = element("option", null, text);
           node.value = value;
           return node;
         };
-        select.replaceChildren(option("", select.dataset.noHolder), ...members.map((member) => option(member.id, member.displayName)));
-        select.value = current;
-        if (select.selectedIndex < 0) select.value = "";
+        if (assignment) {
+          const select = assignment.elements.holderMemberId;
+          const current = select.value;
+          select.replaceChildren(option("", select.dataset.noHolder), ...members.map((member) => option(member.id, member.displayName)));
+          select.value = current;
+          if (select.selectedIndex < 0) select.value = "";
+        }
+        if (filterSelect) {
+          const current = filterSelect.value;
+          filterSelect.replaceChildren(
+            option("all", filterSelect.dataset.filterAll),
+            option("unclaimed", filterSelect.dataset.filterUnclaimed),
+            ...members.map((member) => option(member.id, member.displayName)),
+          );
+          filterSelect.value = current;
+          if (filterSelect.selectedIndex < 0) filterSelect.value = "all";
+          applyTaskFilter(section);
+        }
       },
     };
   }

@@ -35,15 +35,17 @@ export function summarizeEffort(tasks: Task[], members: EffortMember[], t: Trans
   }
   const breakdown = totals.map((member) => {
     const { displayName, colorIndex, claimedEffort, doneEffort, proposedEffort, totalEffort } = member;
-    for (const [status, points] of [["done", doneEffort], ["claimed", claimedEffort], ["proposed", proposedEffort]] as const) {
+    // Only committed (done and claimed) Tasks count toward a Member's points on the Effort bar.
+    for (const [status, points] of [["done", doneEffort], ["claimed", claimedEffort]] as const) {
       segment(points, `effort-color-${colorIndex} effort-${status}`,
-        t("effort.member_segment", { member: displayName, status: t(`task.${status}`), points }), status === "proposed");
+        t("effort.member_segment", { member: displayName, status: t(`task.${status}`), points }), false);
     }
     return { ...member, label: t("effort.member", {
       done: doneEffort, claimed: claimedEffort, proposed: proposedEffort, total: totalEffort,
     }) };
   });
-  segment(openEffort, "effort-open", t("effort.pool_segment", { status: t("task.open"), points: openEffort }));
+  const unclaimedEffort = openEffort + proposedEffort;
+  segment(unclaimedEffort, "effort-open", t("effort.pool_segment", { status: t("task.open"), points: unclaimedEffort }));
   return {
     members: breakdown, openEffort, proposedEffort, totalEffort, segments,
     totalLabel: t("effort.total", { points: totalEffort }),

@@ -186,9 +186,11 @@ test("the Group page shows projected Effort and only prompts the proposed holder
   const visitor = await group.page();
   expect(visitor.headers.get("Content-Security-Policy")).toContain("style-src 'self'");
   const html = await visitor.text();
-  for (const text of [summary, "5 proposed", "<defs>", "<pattern", "effort-proposed-hatch", "effort-color-1 effort-proposed"]) {
+  for (const text of [summary, "5 proposed", "effort-open"]) {
     expect(html).toContain(text);
   }
+  // Only claimed/done Tasks count as Member points on the Effort bar; proposed Tasks stay unclaimed until accepted.
+  expect(html).not.toContain("effort-color-1 effort-proposed");
   expect(html).not.toMatch(/<script(?! src=)|\s(?:style|on\w+)=/i);
   expect(html).not.toContain("Suggest a fair split");
   expect(html).not.toContain("Proposed to you");

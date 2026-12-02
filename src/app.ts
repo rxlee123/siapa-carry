@@ -20,7 +20,7 @@ import { privacyRoute } from "./routes/privacy.tsx";
 import { receiptRoute } from "./routes/receipt.tsx";
 import { createSampleRoutes } from "./routes/sample.ts";
 import { splitRoutes } from "./routes/split.ts";
-import { taskRoutes } from "./routes/tasks.ts";
+import { evidenceFileRoute, taskRoutes } from "./routes/tasks.ts";
 import type { AppEnv, Deps } from "./types.ts";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
@@ -52,8 +52,9 @@ export function createApp(deps: Deps): Hono<AppEnv> {
     }
   });
   app.use("*", i18nMiddleware());
-  // The public Lecturer view never reads or updates a visitor's session.
+  // The public Lecturer view and uploaded Evidence files never read or update a visitor's session.
   app.route("/", lecturerViewRoute);
+  app.route("/", evidenceFileRoute);
   const limitMutations = rateLimit({ name: "api-mutations", limit: 120, windowMs: 60_000 });
   app.use("/api/*", async (c, next) => {
     if (c.req.path.startsWith("/api/") && MUTATING_API_METHODS.has(c.req.method)) return limitMutations(c, next);

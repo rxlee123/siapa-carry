@@ -245,3 +245,57 @@ test("the Receipt includes a removed Member who still holds a Task", async () =>
   expect(members.map(({ displayName }) => displayName)).toEqual(["Aisyah", "Wei Jie", "Priya"]);
   expect(members[1]?.doneTasks).toMatchObject([{ title: "Outline slides", effort: 1 }]);
 });
+
+test("Members can upload an Evidence file, serve it safely, and filter Tasks by Member", async () => {
+  const group = await createGroup();
+  const wei = await group.join("Wei Jie");
+  const taskPath = await group.create("Draft slides", 3);
+  expect((await request("POST", `${taskPath}/claim`, wei.cookie, {})).status).toBe(200);
+
+  // Reject HTML uploads to prevent stored XSS.
+  const badForm = new FormData();
+  badForm.append("file", new Blob(["<script>alert(1)</script>"], { type: "text/html" }), "evil.html");
+  const badUpload = await testApp.app.request(`${taskPath}/evidence-file`, {
+    method: "POST",
+    headers: { Cookie: wei.cookie, Origin: testApp.deps.config.publicOrigin },
+    body: badForm,
+  });
+  expect(badUpload.status).toBe(400);
+
+  // Upload a valid PDF as Evidence while finishing the Task.
+  const pdfBytes = new Uint8Array(await Bun.file(import.meta.dir + "/fixtures/brief.pdf").arrayBuffer());
+  const form = new FormData();
+  form.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "slides-proof.pdf");
+  const uploaded = await testApp.app.request(`${taskPath}/evidence-file`, {
+    method: "POST",
+    headers: { Cookie: wei.cookie, Origin: testApp.deps.config.publicOrigin },
+    body: form,
+  });
+  expect(uploaded.status).toBe(201);
+  const { url, filename } = await uploaded.json() as { url: string; filename: string };
+  expect(filename).toBe("slides-proof.pdf");
+  expect(url).toMatch(/\/evidence\/[A-Za-z0-9_-]{16,64}$/);
+
+  expect((await request("POST", `${taskPath}/finish`, wei.cookie, { evidenceUrl: url })).status).toBe(200);
+
+  // Publicly accessible by token with sandbox CSP and nosniff (works for Lecturers & Receipts).
+  const evidencePath = new URL(url).pathname;
+  const served = await testApp.app.request(evidencePath);
+  expect(served.status).toBe(200);
+  expect(served.headers.get("Content-Type")).toBe("application/pdf");
+  expect(served.headers.get("Content-Security-Policy")).toContain("default-src 'self'");
+  expect(served.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  expect(served.headers.get("Content-Disposition")).toContain('filename="slides-proof.pdf"');
+  expect(new Uint8Array(await served.arrayBuffer())).toEqual(pdfBytes);
+
+  // Group page renders the Member filter and file upload input under strict CSP.
+  const groupHtml = await (await request("GET", group.page, wei.cookie)).text();
+  expect(groupHtml).toContain("data-task-filter");
+  expect(groupHtml).toContain("Filter by Member");
+  expect(groupHtml).toContain('name="evidenceFile"');
+  expect(groupHtml).not.toMatch(/<script(?! src=)|\s(?:style|on\w+)=/i);
+
+  // Clearing Evidence removes the stored file from SQLite.
+  expect((await request("PATCH", `${taskPath}/evidence`, wei.cookie, { evidenceUrl: "" })).status).toBe(200);
+  expect((await testApp.app.request(evidencePath)).status).toBe(404);
+});

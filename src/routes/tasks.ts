@@ -1,6 +1,11 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { readGroupAccess } from "../auth/group-access.ts";
+import {
+  deleteTaskEvidenceFiles, detectEvidenceMime, getEvidenceFile, isInlineEvidenceMime,
+  MAX_EVIDENCE_BYTES, sanitizeFilename, saveEvidenceFile, unsupportedEvidenceFile,
+} from "../groups/evidence-files.ts";
 import { normalizeEvidenceUrl } from "../groups/evidence.ts";
 import {
   getTask, listTasks, logTaskEvent, MEMBER_TASK_TRANSITIONS, TASK_EFFORT_VALUES, TASK_LIMIT, TASK_STATUSES,
@@ -34,7 +39,28 @@ const invalidTransition = (action: string) => action === "claim"
   ? new ApiError(409, "task_already_claimed", "error.task_already_claimed")
   : new ApiError(409, "invalid_task_transition", "error.invalid_task_transition");
 
+export const evidenceFileRoute = new Hono<AppEnv>();
+
+evidenceFileRoute.get("/evidence/:token", (c) => {
+  const file = getEvidenceFile(c.var.deps.db, c.req.param("token"));
+  if (!file) throw new ApiError(404, "not_found", "error.not_found");
+  const disposition = isInlineEvidenceMime(file.mimeType) ? "inline" : "attachment";
+  return new Response(new Uint8Array(file.data), {
+    status: 200,
+    headers: {
+      "Content-Type": file.mimeType,
+      "Content-Disposition": `${disposition}; filename="${file.filename}"`,
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "no-store",
+    },
+  });
+});
+
 export const taskRoutes = new Hono<AppEnv>();
+
+const MAX_EVIDENCE_REQUEST_BYTES = MAX_EVIDENCE_BYTES + 64 * 1024;
 
 taskRoutes.post("/api/groups/:id/tasks", async (c) => {
   const access = await readGroupAccess(c);
@@ -91,6 +117,53 @@ taskRoutes.patch("/api/tasks/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+taskRoutes.post("/api/tasks/:id/evidence-file", async (c, next) => {
+  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (type !== "multipart/form-data") throw new ApiError(415, "bad_content_type", "error.bad_content_type");
+  await next();
+}, bodyLimit({ maxSize: MAX_EVIDENCE_REQUEST_BYTES }), async (c) => {
+  const access = await readGroupAccess(c);
+  const { db, now, config } = c.var.deps;
+  const id = intParam(c, "id");
+  const task = access.requireTask(id);
+  const notHolder = new ApiError(403, "not_task_holder", "error.not_task_holder");
+  const actor = access.requireMember(task.groupId, notHolder);
+  if (task.status === "claimed") {
+    if (actor.id !== task.holderMemberId) throw notHolder;
+  } else if (task.status === "done") {
+    if (actor.id !== task.holderMemberId && actor.role !== "leader") throw notHolder;
+  } else {
+    throw invalidTransition("evidence");
+  }
+
+  let form: FormData;
+  try {
+    form = await c.req.formData();
+  } catch {
+    throw new ApiError(400, "bad_request", "error.bad_request");
+  }
+  const parts: unknown[] = [...form.values()];
+  const files = parts.filter((value): value is File => value instanceof File);
+  const file = files[0];
+  if (!file || files.length !== 1 || file.size === 0) throw unsupportedEvidenceFile();
+  if (file.size > MAX_EVIDENCE_BYTES) throw new ApiError(413, "payload_too_large", "error.payload_too_large");
+
+  const data = new Uint8Array(await file.arrayBuffer());
+  const filename = sanitizeFilename(file.name);
+  const mimeType = detectEvidenceMime(filename, data);
+  if (!mimeType) throw unsupportedEvidenceFile();
+
+  const token = saveEvidenceFile(db, {
+    groupId: task.groupId,
+    taskId: id,
+    filename,
+    mimeType,
+    data,
+    now: now().toISOString(),
+  });
+  return c.json({ url: `${config.publicUrl}/evidence/${token}`, filename }, 201);
+});
+
 taskRoutes.patch("/api/tasks/:id/evidence", async (c) => {
   const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
@@ -115,6 +188,7 @@ taskRoutes.patch("/api/tasks/:id/evidence", async (c) => {
     const timestamp = now().toISOString();
     db.query("UPDATE tasks SET evidence_url = $evidenceUrl, updated_at = $now WHERE id = $id")
       .run({ id, evidenceUrl, now: timestamp });
+    deleteTaskEvidenceFiles(db, id, evidenceUrl);
     logTaskEvent(db, before.groupId, actorId, "task_evidence_updated", timestamp, before, getTask(db, id));
   }).immediate();
   return c.json({ ok: true });
@@ -206,6 +280,7 @@ taskRoutes.post("/api/tasks/:id/:action", async (c) => {
        WHERE id = $id AND status = $expectedStatus AND holder_member_id IS $expectedHolder`,
     ).run({ id, status, holderMemberId, doneAt, evidenceUrl, now: timestamp, expectedStatus, expectedHolder });
     if (result.changes !== 1) throw invalidTransition(action);
+    deleteTaskEvidenceFiles(db, id, evidenceUrl);
     logTaskEvent(db, groupId, actorId, kind, timestamp, before, getTask(db, id));
   }).immediate();
   return c.json({ ok: true });
