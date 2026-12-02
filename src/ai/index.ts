@@ -34,6 +34,7 @@
  * never assign Members (the Split does that). Never log the Brief or the reply.
  */
 import { z } from "zod";
+import { createHttpAiClient } from "./http-client.ts";
 
 export const EFFORTS = [1, 2, 3, 5, 8] as const;
 export type Effort = (typeof EFFORTS)[number];
@@ -85,7 +86,23 @@ export interface AiClient {
 
 export function createAiClient(env: Record<string, string | undefined>): AiClient {
   if (env.AI_FAKE === "1") return createFakeAiClient();
-  // Ticket 05 (ILMUcode) adds providers 2 and 3 here.
+  if (env.AI_BASE_URL && env.AI_API_KEY) {
+    return createHttpAiClient({
+      baseUrl: env.AI_BASE_URL,
+      apiKey: env.AI_API_KEY,
+      model: env.AI_MODEL || "ilmu-v3.1",
+      visionModel: env.AI_VISION_MODEL || "ilmu-vision-v1.3",
+    });
+  }
+  if (env.SANTAI_AI_BASE_URL && env.SANTAI_AI_TOKEN) {
+    // Santai's broker ignores the model, but the wire format needs one.
+    return createHttpAiClient({
+      baseUrl: env.SANTAI_AI_BASE_URL,
+      apiKey: env.SANTAI_AI_TOKEN,
+      model: "santai",
+      visionModel: "santai",
+    });
+  }
   return unavailableAiClient;
 }
 
