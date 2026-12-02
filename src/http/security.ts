@@ -26,7 +26,7 @@ function applySecurityHeaders(c: Context<AppEnv>): void {
 /**
  * Security headers on every response. The CSP allows no inline scripts, no
  * inline event handlers and no `style="..."` attributes, so pages put all CSS in
- * `public/style.css` and all behaviour in `public/app.js`.
+ * `public/style.css` and load behaviour from same-origin scripts.
  */
 export function securityHeaders(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {

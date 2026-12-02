@@ -8,10 +8,11 @@ export type LayoutProps = {
   t: Translate;
   account: Account | null;
   title?: string;
+  moduleScript?: string;
   children: Child;
 };
 
-export function Layout({ locale, t, account, title, children }: LayoutProps) {
+export function Layout({ locale, t, account, title, moduleScript, children }: LayoutProps) {
   const pageTitle = title ? `${title} · ${instance.name}` : instance.name;
 
   return (
@@ -23,6 +24,7 @@ export function Layout({ locale, t, account, title, children }: LayoutProps) {
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         <link rel="stylesheet" href="/style.css" />
         <script src="/app.js" defer />
+        {moduleScript && <script src={moduleScript} type="module" />}
       </head>
       <body>
         <header class="site-header">

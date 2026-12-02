@@ -45,6 +45,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.get("/icon.svg", serveStatic({ root: ASSETS_DIR }));
   app.get("/style.css", serveStatic({ root: PUBLIC_DIR }));
   app.get("/app.js", serveStatic({ root: PUBLIC_DIR }));
+  app.get("/receipt-card.js", serveStatic({ root: PUBLIC_DIR }));
 
   app.route("/", healthzRoute);
   app.route("/", landingRoute);
