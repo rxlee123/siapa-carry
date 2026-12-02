@@ -58,6 +58,16 @@ export function Layout({ locale, t, account, hideAccountNav, title, moduleScript
               <a href={instance.sourceUrl} rel="noopener noreferrer" target="_blank">
                 {t("footer.source")}
               </a>
+              <span class="footer-language" data-language-switch data-current-lang={locale}>
+                <span class="footer-language-label">{t("footer.language")}:</span>
+                <button type="button" class="footer-language-option" data-lang="en" lang="en">
+                  {t("footer.language.en")}
+                </button>
+                <span aria-hidden="true">|</span>
+                <button type="button" class="footer-language-option" data-lang="ms" lang="ms">
+                  {t("footer.language.ms")}
+                </button>
+              </span>
             </nav>
           </div>
         </footer>

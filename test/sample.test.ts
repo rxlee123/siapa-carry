@@ -61,9 +61,9 @@ test("a visitor creates a prewritten Sample Group without signing in or calling 
   expect(group).toMatchObject({
     isSample: true,
     dueDate: "2026-12-12",
-    title: "Group presentation: the impact of social media on student mental health",
+    title: "Pembentangan kumpulan: kesan media sosial terhadap kesihatan mental pelajar",
   });
-  expect(group.brief).toContain("rehearse");
+  expect(group.brief).toContain("peer-reviewed");
   expect(viewer).toMatchObject({ signedIn: false, isMember: true, isLeader: true, memberId: you!.id });
   expect(members.map(({ displayName, role }) => [displayName, role])).toEqual([
     ["You", "leader"], ["Aisyah", "member"], ["Wei Jie", "member"], ["Priya", "member"],

@@ -795,8 +795,22 @@
 
   window.siapaCarry = { api, formatLocalTimes };
 
+  function setupLanguageSwitch(langSwitch) {
+    const current = langSwitch.dataset.currentLang;
+    langSwitch.querySelectorAll("[data-lang]").forEach((option) => {
+      option.disabled = option.dataset.lang === current;
+      option.addEventListener("click", () => {
+        // One year, then reload so server-rendered text and `lang` re-render.
+        document.cookie = `lang=${encodeURIComponent(option.dataset.lang)};path=/;max-age=31536000;samesite=lax`;
+        window.location.reload();
+      });
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     formatLocalTimes();
+    const langSwitch = document.querySelector("[data-language-switch]");
+    if (langSwitch) setupLanguageSwitch(langSwitch);
     const devLogin = document.querySelector("[data-dev-login]");
     if (devLogin) setupDevLogin(devLogin);
     const accountPage = document.querySelector("[data-account-page]");

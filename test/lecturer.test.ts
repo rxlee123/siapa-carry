@@ -93,9 +93,13 @@ test("a public Lecturer visit shows read-only progress and records only the late
     "Aisyah turned on the Lecturer Link.", "Aisyah finished the Task",
     'href="https://example.org/layout" target="_blank" rel="noopener noreferrer nofollow ugc"',
   ]) expect(html).toContain(fragment);
-  for (const fragment of [group.id, "/g/", "<button", "<form", "data-group-page", "Sign in to join", "data-task-action"])
+  // The footer's language switch is the only allowed button and form-free markup.
+  for (const fragment of [group.id, "/g/", "<form", "data-group-page", "Sign in to join", "data-task-action"])
     expect(html).not.toContain(fragment);
   expect(html).not.toMatch(/<script(?!\s+src=)|\s(?:style|on\w+)=/i);
+  const footer = html.slice(html.indexOf("<footer"));
+  expect(footer).toContain('data-lang="en"');
+  expect(footer).toContain('data-lang="ms"');
   expect(lastOpened()).toEqual([["2026-12-02T10:01:00.000Z"]]);
 
   // A signed-in browser visiting the public view also leaves no account activity behind.

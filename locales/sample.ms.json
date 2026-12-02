@@ -1,1 +1,16 @@
-{}
+{
+  "title": "Pembentangan kumpulan: kesan media sosial terhadap kesihatan mental pelajar",
+  "brief": "Pembentangan kumpulan: kesan media sosial terhadap kesihatan mental pelajar\n\nSediakan pembentangan 8 minit untuk tutorial anda. Gunakan sekurang-kurangnya tiga sumber rujukan teliti (peer-reviewed) untuk membincangkan manfaat dan risiko bagi pelajar universiti. Sertakan satu carta, bezakan korelasi daripada sebab-akibat, dan akhiri dengan cadangan yang praktikal. Hantar slaid, nota pencerita, dan rujukan APA. Semua Ahli kena bercakap; buat satu latihan sebagai Kumpulan sebelum membentang.",
+  "tasks": [
+    { "title": "Cari sumber rujukan teliti", "description": "Simpan tiga kajian tentang penggunaan media sosial dan kesihatan mental pelajar. Notakan sampel dan satu penemuan utama setiap satu.", "effort": 3 },
+    { "title": "Ringkas manfaat untuk pelajar", "description": "Tulis dua bulet slaid tentang hubungan dan sokongan rakan sebaya, setiap satu disokong oleh satu kajian.", "effort": 2 },
+    { "title": "Ringkas risiko kesihatan mental", "description": "Terangkan apa kata penyelidikan tentang perbandingan sosial, tidur, dan keresahan. Tandakan di mana ia hanya menunjukkan korelasi.", "effort": 3 },
+    { "title": "Bina slaid penyelidikan", "description": "Ubahkan penemuan Kumpulan menjadi empat slaid. Beri setiap slaid satu isi utama dan tambah petikan ringkas.", "effort": 5 },
+    { "title": "Buat carta daripada satu kajian", "description": "Gunakan data terbitan untuk membuat carta yang mudah dibaca dengan label paksi dan sumber. Tulis satu ayat tentang apa yang ditunjukkannya.", "effort": 5 },
+    { "title": "Draf nota pencerita", "description": "Tulis skrip 8 minit, bahagikan masa bercakap antara empat Ahli, dan tambah peralihan antara pencerita.", "effort": 5 },
+    { "title": "Tulis cadangan praktikal", "description": "Cadangkan tiga tabiat realistik yang boleh dicuba pelajar. Terangkan penemuan mana yang menyokong setiap cadangan.", "effort": 3 },
+    { "title": "Format rujukan", "description": "Bina slaid rujukan APA. Semak nama pengarang, tahun terbitan, dan pautan, dan padankan setiap entri dengan petikan slaid.", "effort": 3 },
+    { "title": "Jalankan latihan bermasa", "description": "Kumpulkan keempat-empat Ahli, ukur masa pembentangan, dan notakan peralihan atau bahagian yang perlu dipendekkan.", "effort": 2 },
+    { "title": "Semak dan hantar fail", "description": "Semak slaid dan nota yang dieksport boleh dibuka, kemudian hantar ke portal kursus.", "effort": 1 }
+  ]
+}

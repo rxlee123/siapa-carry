@@ -99,3 +99,19 @@ _Avoid_: proof, attachment
 **Receipt**:
 The summary of which Member claimed and finished which Tasks, and when, made for sharing or for peer evaluation.
 _Avoid_: report, evaluation, scorecard
+
+## Bahasa Melayu
+
+Glossary for `locales/ms.json` and Bahasa Melayu UI text. Use these terms
+consistently; anything not listed keeps its English term.
+
+| English | Bahasa Melayu |
+| --- | --- |
+| Group | Kumpulan |
+| Task | Tugasan |
+| Claim | Ambil |
+| Effort | Mata usaha |
+| Receipt | Resit |
+| Group Leader | Ketua Kumpulan |
+| Lecturer | Pensyarah |
+| Brief | Taklimat tugasan |

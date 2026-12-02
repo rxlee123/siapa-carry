@@ -140,13 +140,16 @@ describe("database setup and migrations", () => {
 });
 
 describe("i18n", () => {
-  test("loads locales/en.json and falls back from ms to en", () => {
+  test("loads locales/en.json and translates both locales", () => {
     const msgs = loadMessages();
     const tEn = translator("en", msgs);
     const tMs = translator("ms", msgs);
 
     expect(tEn("app.tagline")).toBe("Split a group assignment fairly, and show who did what.");
-    expect(tMs("app.tagline")).toBe(tEn("app.tagline"));
+    expect(tMs("app.tagline")).toBe("Bahagi tugasan kumpulan dengan adil, dan tunjukkan siapa buat apa.");
+    // A key missing from ms still falls back to en.
+    const partial = { en: msgs.en, ms: { app_tagline: msgs.ms["app.tagline"] } as Record<string, string> };
+    expect(translator("ms", partial as unknown as typeof msgs)("nav.sign_in")).toBe(tEn("nav.sign_in"));
     expect(tEn("error.invalid_field", { field: "title" })).toBe('Check the "title" field and try again.');
   });
 

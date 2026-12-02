@@ -426,8 +426,8 @@ describe("provider sign-in", () => {
       const login = await testApp.app.request(res.headers.get("location")!, { headers: { Cookie: "lang=ms" } });
       const html = await login.text();
       expect(html).toContain('role="alert"');
-      expect(html).toContain("Your university may block access");
-      expect(html).toContain("other sign-in button or use a personal account");
+      expect(html).toContain("Universiti anda mungkin menyekat Product ini");
+      expect(html).toContain("butang log masuk yang lain atau gunakan akaun peribadi");
       expect(html).not.toContain("private@example.test");
       expect(html).not.toContain("AADSTS65001");
     }
