@@ -548,6 +548,16 @@ a:hover {
   color: var(--accent-hover);
 }
 
+.draft-feedback {
+  margin: 12px 0 0;
+}
+
+.draft-feedback:empty {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
 .task-editor {
   margin-top: 12px;
   padding: 12px;

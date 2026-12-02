@@ -24,7 +24,8 @@ type EventRow = {
   detail: string;
   createdAt: string;
 };
-type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed";
+type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed" | "tasks_drafted";
+export const MAX_REDRAFTS = 3;
 
 export function groupNotFound(): ApiError {
   return new ApiError(404, "not_found", "error.not_found");
@@ -61,9 +62,18 @@ const eventKeys = new Map<string, string>([
   ["member_removed", "event.member_removed"],
 ]);
 
+export function readDraftHistory(db: Database, groupId: string) {
+  // Only completed drafts count as redrafts. Failed attempts still count against the daily cap.
+  return db.query<{ redraftsUsed: number; isRedraft: 0 | 1 }, { groupId: string }>(
+    `SELECT redrafts_used AS redraftsUsed,
+            EXISTS(SELECT 1 FROM events WHERE group_id = $groupId AND kind = 'tasks_drafted') AS isRedraft
+     FROM groups WHERE id = $groupId`,
+  ).get({ groupId })!;
+}
+
 export type GroupState = ReturnType<typeof readGroupState>;
 
-export function readGroupState(db: Database, id: string, accountId: number | null, t: Translate) {
+export function readGroupState(db: Database, id: string, accountId: number | null, t: Translate, aiAvailable: boolean) {
   return db.transaction(() => {
     const group = getGroup(db, id);
     const rows = db.query<MemberRow, { id: string }>(
@@ -94,12 +104,14 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
        FROM events e LEFT JOIN members m ON m.id = e.member_id LEFT JOIN accounts a ON a.id = m.account_id
        WHERE e.group_id = $id ORDER BY e.id DESC LIMIT 20`,
     ).all({ id }).map(({ displayName, detail: json, ...event }) => {
-      const detail = JSON.parse(json) as { before?: Task | null; after?: Task | null };
+      const detail = JSON.parse(json) as { before?: Task | null; after?: Task | null; count?: number; redraft?: boolean };
       const task = detail.after ?? detail.before;
       const vars = { member: displayName ?? t("group.former_member") };
-      const message = event.kind.startsWith("task_") && task
-        ? t(`event.${event.kind}`, { ...vars, task: task.title, status: t(`task.${task.status}`), holder: holderLabel(task.holderMemberId) })
-        : t(eventKeys.get(event.kind) ?? "event.changed", vars);
+      const message = event.kind === "tasks_drafted"
+        ? t(detail.redraft ? "event.tasks_redrafted" : "event.tasks_drafted", { ...vars, count: detail.count ?? 0 })
+        : event.kind.startsWith("task_") && task
+          ? t(`event.${event.kind}`, { ...vars, task: task.title, status: t(`task.${task.status}`), holder: holderLabel(task.holderMemberId) })
+          : t(eventKeys.get(event.kind) ?? "event.changed", vars);
       return { ...event, detail, message };
     });
     const viewer = {
@@ -108,6 +120,14 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
       isLeader: member?.role === "leader",
       memberId: member?.id ?? null,
     };
-    return { group, members, tasks, effort, events, viewer };
+    const { redraftsUsed, isRedraft } = readDraftHistory(db, id);
+    const ai = {
+      available: aiAvailable,
+      redraftsUsed,
+      maxRedrafts: MAX_REDRAFTS,
+      canDraft: aiAvailable && viewer.isLeader && !group.isSample && Boolean(group.brief.trim()) && redraftsUsed < MAX_REDRAFTS,
+      isRedraft: Boolean(isRedraft),
+    };
+    return { group, members, tasks, effort, events, viewer, ai };
   })();
 }

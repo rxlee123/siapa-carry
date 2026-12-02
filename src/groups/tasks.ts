@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { ApiError } from "../http/errors.ts";
 
+export const TASK_LIMIT = 40;
 export const TASK_EFFORT_VALUES = [1, 2, 3, 5, 8] as const;
 export const TASK_STATUSES = ["open", "proposed", "claimed", "done"] as const;
 export type TaskStatus = typeof TASK_STATUSES[number];

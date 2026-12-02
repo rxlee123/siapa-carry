@@ -3,14 +3,13 @@ import { z } from "zod";
 import { requireAccount } from "../auth/session.ts";
 import { requireGroupLeader } from "../groups/store.ts";
 import {
-  getTask, listTasks, logTaskEvent, MEMBER_TASK_TRANSITIONS, TASK_EFFORT_VALUES, TASK_STATUSES,
+  getTask, listTasks, logTaskEvent, MEMBER_TASK_TRANSITIONS, TASK_EFFORT_VALUES, TASK_LIMIT, TASK_STATUSES,
   type MemberTaskAction, type TaskEventKind, type TaskStatus,
 } from "../groups/tasks.ts";
 import { ApiError } from "../http/errors.ts";
 import { intParam, readJson, requireJson } from "../http/validate.ts";
 import type { AppEnv } from "../types.ts";
 
-const TASK_LIMIT = 40;
 const fields = z.object({
   title: z.string().trim().min(1).max(80),
   description: z.string().trim().max(300),

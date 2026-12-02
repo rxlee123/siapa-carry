@@ -3,7 +3,7 @@ import { TASK_EFFORT_VALUES, TASK_STATUSES, type MemberTaskAction } from "../gro
 import type { Translate } from "../types.ts";
 
 type Task = GroupState["tasks"][number];
-type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members"> & { t: Translate };
+type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members"> & { t: Translate; draft: GroupState["ai"] | null };
 
 const actionLabel = (t: Translate, action: MemberTaskAction) => t(`task.${action === "finish" ? "done" : action}`);
 
@@ -82,9 +82,11 @@ function TaskRow({ task, index, length, isLeader, t }: {
   );
 }
 
-function TaskEditor({ mode, t, members }: { mode: "create" | "edit" | "assign"; t: Translate; members: TasksProps["members"] }) {
+function TaskEditor({ mode, t, members, initiallyOpen = false }: {
+  mode: "create" | "edit" | "assign"; t: Translate; members: TasksProps["members"]; initiallyOpen?: boolean;
+}) {
   return (
-    <form class="task-editor" method="post" data-task-editor={mode} hidden>
+    <form class="task-editor" method="post" data-task-editor={mode} hidden={!initiallyOpen}>
       <h3>{t(`task.${mode === "create" ? "add" : mode}`)}</h3>
       {mode !== "create" && <p data-task-editor-title />}
       {mode === "assign" ? <>
@@ -117,7 +119,7 @@ function TaskEditor({ mode, t, members }: { mode: "create" | "edit" | "assign"; 
   );
 }
 
-export function GroupTasks({ tasks, viewer, members, t }: TasksProps) {
+export function GroupTasks({ tasks, viewer, members, t, draft }: TasksProps) {
   return (
     <section class="card" data-task-section data-claim={t("task.claim")} data-release={t("task.release")}
       data-accept={t("task.accept")} data-decline={t("task.decline")} data-finish={t("task.done")} data-reopen={t("task.reopen")}
@@ -127,8 +129,19 @@ export function GroupTasks({ tasks, viewer, members, t }: TasksProps) {
       data-discard={t("task.discard_edits")}>
       <h2>{t("group.tasks")}</h2>
       {viewer.isLeader && <>
-        <TaskButton action="create" label={t("task.add")} />
-        <TaskEditor mode="create" t={t} members={members} />
+        <div class="actions">
+          {draft && (
+            // Keep the button available so the server can explain why drafting is blocked.
+            <button type="button" class="button button-primary" data-task-draft disabled
+              data-draft={t("ai.draft")} data-redraft={t("ai.redraft")} data-drafting={t("ai.drafting")}
+              data-is-redraft={String(draft.isRedraft)} data-error={t("ai.error.upstream")}>
+              {t(draft.isRedraft ? "ai.redraft" : "ai.draft")}
+            </button>
+          )}
+          <TaskButton action="create" label={t("task.add")} />
+        </div>
+        {draft && <p class="alert alert-error draft-feedback" role="alert" data-draft-feedback />}
+        <TaskEditor mode="create" t={t} members={members} initiallyOpen={!draft} />
         <TaskEditor mode="edit" t={t} members={members} />
         <TaskEditor mode="assign" t={t} members={members} />
       </>}

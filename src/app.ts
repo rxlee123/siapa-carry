@@ -8,6 +8,7 @@ import { i18nMiddleware } from "./i18n.ts";
 import { renderErrorPage } from "./pages/error.tsx";
 import { createAuthRoutes } from "./routes/auth.tsx";
 import { createBriefRoutes } from "./routes/briefs.ts";
+import { createDraftRoutes } from "./routes/draft.ts";
 import { groupRoutes } from "./routes/groups.tsx";
 import { healthzRoute } from "./routes/healthz.ts";
 import { landingRoute } from "./routes/landing.tsx";
@@ -41,6 +42,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route("/", meRoute);
   app.route("/", createBriefRoutes());
   app.route("/", groupRoutes);
+  app.route("/", createDraftRoutes());
   app.route("/", taskRoutes);
 
   app.onError(errorHandler(renderErrorPage));

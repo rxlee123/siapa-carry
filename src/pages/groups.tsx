@@ -50,7 +50,7 @@ export function NewGroupPage({ locale, t, account }: PageProps) {
 }
 
 export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & { state: GroupState; groupUrl: string }) {
-  const { group, members, tasks, effort, events, viewer } = state;
+  const { group, members, tasks, effort, events, viewer, ai } = state;
   const path = "/g/" + group.id;
   const apiPath = "/api/groups/" + group.id;
   return (
@@ -116,7 +116,8 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
         </section>
 
         <EffortBar effort={effort} t={t} />
-        <GroupTasks tasks={tasks} viewer={viewer} members={members} t={t} />
+        <GroupTasks tasks={tasks} viewer={viewer} members={members} t={t}
+          draft={ai.available && !group.isSample ? ai : null} />
 
         <section class="card">
           <h2>{t("group.change_log")}</h2>
