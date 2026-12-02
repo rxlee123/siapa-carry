@@ -1,0 +1,16 @@
+{
+  "title": "Group presentation: the impact of social media on student mental health",
+  "brief": "Group presentation: the impact of social media on student mental health\n\nPrepare an 8-minute presentation for your tutorial. Use at least three peer-reviewed sources to discuss benefits and risks for university students. Include one chart, distinguish correlation from causation, and end with practical recommendations. Submit your slides, speaker notes, and APA references. Everyone should speak; rehearse once as a Group before presenting.",
+  "tasks": [
+    { "title": "Find peer-reviewed sources", "description": "Save three studies on social media use and student mental health. Note the sample and one key finding from each.", "effort": 3 },
+    { "title": "Summarize benefits for students", "description": "Write two slide bullets about connection and peer support, each backed by a study.", "effort": 2 },
+    { "title": "Summarize mental health risks", "description": "Explain what the research says about social comparison, sleep, and anxiety. Flag where it only shows correlation.", "effort": 3 },
+    { "title": "Build the research slides", "description": "Turn the Group's findings into four slides. Give each slide one main point and add short citations.", "effort": 5 },
+    { "title": "Make a chart from a study", "description": "Use published data to make a readable chart with axis labels and a source. Write one sentence about what it shows.", "effort": 5 },
+    { "title": "Draft speaker notes", "description": "Write an 8-minute script, divide the speaking time among four Members, and add transitions between speakers.", "effort": 5 },
+    { "title": "Write practical recommendations", "description": "Suggest three realistic habits students can try. Explain which finding supports each suggestion.", "effort": 3 },
+    { "title": "Format the references", "description": "Build the APA reference slide. Check author names, publication years, and links, and match each entry to a slide citation.", "effort": 3 },
+    { "title": "Run a timed rehearsal", "description": "Get all four Members together, time the talk, and note any handoffs or sections that need a trim.", "effort": 2 },
+    { "title": "Check and submit the files", "description": "Check that the exported slides and notes open, then submit them to the course portal.", "effort": 1 }
+  ]
+}

@@ -16,6 +16,7 @@ import { landingRoute } from "./routes/landing.tsx";
 import { meRoute } from "./routes/me.tsx";
 import { privacyRoute } from "./routes/privacy.tsx";
 import { receiptRoute } from "./routes/receipt.tsx";
+import { createSampleRoutes } from "./routes/sample.ts";
 import { splitRoutes } from "./routes/split.ts";
 import { taskRoutes } from "./routes/tasks.ts";
 import type { AppEnv, Deps } from "./types.ts";
@@ -49,6 +50,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
 
   app.route("/", healthzRoute);
   app.route("/", landingRoute);
+  app.route("/", createSampleRoutes());
   app.route("/", createAuthRoutes());
   app.route("/", meRoute);
   app.route("/", privacyRoute);

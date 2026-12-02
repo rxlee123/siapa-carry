@@ -395,6 +395,53 @@ a:hover {
   display: none;
 }
 
+.sample-badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.sample-guide {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.sample-steps {
+  display: grid;
+  gap: 8px 24px;
+  margin: 0 0 14px;
+  padding-inline-start: 24px;
+}
+
+.sample-guide a:not(.button) {
+  color: var(--accent-hover);
+}
+
+.sample-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+
+.sample-switcher .field {
+  max-width: 18rem;
+  margin: 0;
+  flex: 1 1 12rem;
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .sample-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 .brief-text {
   white-space: pre-wrap;
   line-height: 1.5;

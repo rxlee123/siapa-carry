@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { Hono } from "hono";
 import { requireAccount } from "../auth/session.ts";
-import { logGroupEvent, MAX_REDRAFTS, readDraftHistory, requireGroupLeader } from "../groups/store.ts";
+import { getGroup, isSampleGroup, logGroupEvent, MAX_REDRAFTS, readDraftHistory, requireGroupLeader } from "../groups/store.ts";
 import { TASK_LIMIT } from "../groups/tasks.ts";
 import { ApiError } from "../http/errors.ts";
 import { clientIp, RateLimiter } from "../http/rate-limit.ts";
@@ -28,9 +28,10 @@ export function createDraftRoutes() {
   const drafting = new Set<string>();
 
   routes.post("/api/groups/:id/draft", async (c) => {
-    const { id: accountId } = requireAccount(c);
     const { deps: { db, ai, now }, locale } = c.var;
     const groupId = c.req.param("id");
+    if (isSampleGroup(db, groupId)) throw sampleError();
+    const { id: accountId } = requireAccount(c);
     const { group } = requireGroupLeader(db, groupId, accountId);
     if (group.isSample) throw sampleError();
     requireJson(c);
@@ -40,6 +41,7 @@ export function createDraftRoutes() {
 
     const time = now();
     const memberCount = db.transaction(() => {
+      if (getGroup(db, groupId).isSample) throw sampleError();
       requireAiCallRoom(db, accountId, time);
       const history = readDraftHistory(db, groupId);
       if (history.redraftsUsed >= MAX_REDRAFTS) throw redraftCapError();
