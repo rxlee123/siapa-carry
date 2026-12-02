@@ -437,19 +437,35 @@ a:hover {
   background: var(--accent-soft);
 }
 
+/* Shared by the Group's Effort bar and the Receipt image card. */
+:root {
+  --member-color-0: #0072b2;
+  --member-color-1: #be4900;
+  --member-color-2: #007a5e;
+  --member-color-3: #9a4e82;
+  --member-color-4: #8f6500;
+  --member-color-5: #4262a5;
+  --member-color-6: #64458c;
+  --member-color-7: #986026;
+  --member-color-8: #27798b;
+  --member-color-9: #9d3553;
+  --member-color-10: #527539;
+  --member-color-11: #374161;
+}
+
 /* Member colors follow join order. Labels and point totals are always visible. */
-.effort-color-0  { --effort-color: #0072b2; }
-.effort-color-1  { --effort-color: #be4900; }
-.effort-color-2  { --effort-color: #007a5e; }
-.effort-color-3  { --effort-color: #9a4e82; }
-.effort-color-4  { --effort-color: #8f6500; }
-.effort-color-5  { --effort-color: #4262a5; }
-.effort-color-6  { --effort-color: #64458c; }
-.effort-color-7  { --effort-color: #986026; }
-.effort-color-8  { --effort-color: #27798b; }
-.effort-color-9  { --effort-color: #9d3553; }
-.effort-color-10 { --effort-color: #527539; }
-.effort-color-11 { --effort-color: #374161; }
+.effort-color-0  { --effort-color: var(--member-color-0); }
+.effort-color-1  { --effort-color: var(--member-color-1); }
+.effort-color-2  { --effort-color: var(--member-color-2); }
+.effort-color-3  { --effort-color: var(--member-color-3); }
+.effort-color-4  { --effort-color: var(--member-color-4); }
+.effort-color-5  { --effort-color: var(--member-color-5); }
+.effort-color-6  { --effort-color: var(--member-color-6); }
+.effort-color-7  { --effort-color: var(--member-color-7); }
+.effort-color-8  { --effort-color: var(--member-color-8); }
+.effort-color-9  { --effort-color: var(--member-color-9); }
+.effort-color-10 { --effort-color: var(--member-color-10); }
+.effort-color-11 { --effort-color: var(--member-color-11); }
 .effort-open     { --effort-color: #a0aab7; }
 
 .effort-bar {
@@ -655,8 +671,48 @@ a:hover {
   margin: 12px 0 0;
 }
 
-.receipt-copy-field[hidden] {
+.receipt-copy-field[hidden],
+.receipt-card-actions [hidden] {
   display: none;
+}
+
+.receipt-card-dialog {
+  width: min(480px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+
+.receipt-card-dialog::backdrop {
+  background: rgb(15 23 42 / 66%);
+}
+
+.receipt-card-dialog p {
+  margin: 6px 0 14px;
+}
+
+.receipt-card-dialog canvas {
+  display: block;
+  width: min(100%, 344px);
+  width: min(100%, 344px, 54dvh);
+  height: auto;
+  margin-inline: auto;
+  border-radius: var(--radius);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.receipt-card-actions {
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.receipt-card-actions .button {
+  padding-inline: 12px;
 }
 
 @media print {

@@ -1,3 +1,4 @@
+import { receiptCardLayout, type ReceiptCardData } from "../receipt-card.ts";
 import { formatReceiptDate, formatReceiptText, receiptDisclosure, type Receipt, type ReceiptMember } from "../receipt.ts";
 import type { Locale, Translate } from "../types.ts";
 import { EvidenceLink } from "./evidence.tsx";
@@ -71,18 +72,48 @@ export function ReceiptContent({ receipt, t, locale }: { receipt: Receipt; t: Tr
   );
 }
 
-export function ReceiptPage({ receipt, t, locale, account }: Omit<LayoutProps, "children" | "title"> & { receipt: Receipt }) {
+function ReceiptCardPreview({ card, isSample, t }: { card: ReceiptCardData; isSample: boolean; t: Translate }) {
+  const { width, height } = receiptCardLayout(card.members.length);
+  const labels = {
+    badge: t(isSample ? "receipt.sample" : "receipt.title"),
+    members: card.members.map(({ doneCount, sharePercent }) => t("receipt.card_stats", { count: doneCount, share: sharePercent })),
+  };
   return (
-    <Layout locale={locale} t={t} account={account} title={t("receipt.page_title", { group: receipt.group.title })}>
+    <dialog id="receipt-card-preview" class="receipt-card-dialog no-print"
+      aria-labelledby="receipt-card-heading" aria-describedby="receipt-card-privacy"
+      data-receipt-card={JSON.stringify(card)} data-receipt-card-labels={JSON.stringify(labels)}
+      data-receipt-card-error={t("receipt.card_error")}>
+      <h2 id="receipt-card-heading">{t("receipt.card_heading")}</h2>
+      <p id="receipt-card-privacy" class="muted">{t("receipt.card_privacy")}</p>
+      <canvas width={width} height={height} role="img" aria-label={t("receipt.card_preview")} />
+      <div class="actions receipt-card-actions">
+        <button type="button" class="button button-primary" hidden data-share-receipt-card>{t("receipt.card_share")}</button>
+        <a class="button button-secondary" download="siapa-carry-receipt.png" data-download-receipt-card>{t("receipt.card_download")}</a>
+        <button type="button" class="button button-secondary" autofocus data-close-receipt-card>{t("receipt.card_cancel")}</button>
+      </div>
+    </dialog>
+  );
+}
+
+type ReceiptPageProps = Pick<LayoutProps, "t" | "locale" | "account"> & { receipt: Receipt; card: ReceiptCardData };
+
+export function ReceiptPage({ receipt, card, t, locale, account }: ReceiptPageProps) {
+  return (
+    <Layout locale={locale} t={t} account={account} title={t("receipt.page_title", { group: receipt.group.title })}
+      moduleScript="/receipt-card.js">
       <article class="receipt-page">
         <div class="no-print" data-receipt-actions>
           <div class="actions">
             <button type="button" class="button button-primary" disabled data-copy-receipt
               data-copied={t("receipt.copied")} data-copy-manually={t("receipt.copy_manually")}>{t("receipt.copy")}</button>
             <button type="button" class="button button-secondary" disabled data-print-receipt>{t("receipt.print")}</button>
+            <button type="button" class="button button-secondary" disabled data-open-receipt-card
+              aria-haspopup="dialog" aria-controls="receipt-card-preview">{t("receipt.card_open")}</button>
             <a class="button button-secondary" href={`/g/${receipt.group.id}`}>{t("receipt.back")}</a>
           </div>
           <p class="form-feedback" role="status" data-receipt-feedback />
+          <p class="form-feedback" role="status" data-receipt-card-feedback />
+          <ReceiptCardPreview card={card} isSample={receipt.group.isSample} t={t} />
           <div class="field receipt-copy-field" hidden data-receipt-copy-field>
             <label for="receipt-copy-text">{t("receipt.copy_source")}</label>
             <textarea id="receipt-copy-text" rows={8} readonly data-receipt-text>{formatReceiptText(receipt, t, locale)}</textarea>
