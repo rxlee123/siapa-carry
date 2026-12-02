@@ -94,7 +94,8 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
        FROM events e LEFT JOIN members m ON m.id = e.member_id LEFT JOIN accounts a ON a.id = m.account_id
        WHERE e.group_id = $id ORDER BY e.id DESC LIMIT 20`,
     ).all({ id }).map(({ displayName, detail: json, ...event }) => {
-      const detail = JSON.parse(json) as { before?: Task | null; after?: Task | null };
+      type TaskSnapshot = Omit<Task, "evidenceUrl"> & { hasEvidence?: boolean };
+      const detail = JSON.parse(json) as { before?: TaskSnapshot | null; after?: TaskSnapshot | null };
       const task = detail.after ?? detail.before;
       const vars = { member: displayName ?? t("group.former_member") };
       const message = event.kind.startsWith("task_") && task

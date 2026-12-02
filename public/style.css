@@ -361,22 +361,6 @@ a:hover {
   }
 }
 
-@media print {
-  .site-header,
-  .site-footer,
-  .no-print {
-    display: none;
-  }
-
-  body {
-    background: #ffffff;
-  }
-
-  .card {
-    border-color: #cbd5e1;
-  }
-}
-
 .group-page {
   display: grid;
   gap: 16px;
@@ -561,8 +545,20 @@ a:hover {
   font-size: 1rem;
 }
 
-.task-finish {
+.task-evidence-form,
+.task-evidence-editor {
   margin-top: 12px;
+}
+
+.evidence-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.task-row > .evidence-link {
+  margin-bottom: 8px;
 }
 
 .task-notices:empty {
@@ -587,4 +583,106 @@ a:hover {
   border: 1px solid var(--accent-hover);
   border-radius: var(--radius);
   margin-bottom: 4px;
+}
+
+.receipt-page {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.receipt-page h1,
+.receipt-page h2,
+.receipt-heading p {
+  margin: 0;
+}
+
+.receipt-heading p + p,
+.receipt-heading h1 + p {
+  margin-top: 4px;
+}
+
+.receipt-page h2 {
+  font-size: 1.125rem;
+}
+
+.receipt-tasks {
+  margin-top: 8px;
+}
+
+.receipt-tasks .task-meta {
+  margin-block: 0;
+}
+
+.receipt-subtotal {
+  border-top: 1px solid var(--border);
+  margin: 12px 0 0;
+  padding-top: 8px;
+  font-weight: 600;
+}
+
+.receipt-copy-field {
+  margin: 12px 0 0;
+}
+
+.receipt-copy-field[hidden] {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  .site-header,
+  .site-footer,
+  .no-print {
+    display: none;
+  }
+
+  body {
+    display: block;
+    min-height: 0;
+    background: #fff;
+    color: #000;
+    font-size: 10pt;
+  }
+
+  .site-main {
+    max-width: none;
+    padding: 0;
+  }
+
+  .receipt-page {
+    display: block;
+  }
+
+  .receipt-heading,
+  .receipt-page .card {
+    margin-bottom: 3mm;
+  }
+
+  .receipt-heading,
+  .receipt-member,
+  .receipt-tasks > li {
+    break-inside: avoid;
+  }
+
+  .receipt-page h2 {
+    break-after: avoid;
+  }
+
+  .receipt-page .card {
+    padding: 3mm;
+    border-color: #cbd5e1;
+  }
+
+  .receipt-tasks {
+    display: block;
+  }
+
+  .receipt-tasks > li + li {
+    margin-top: 2mm;
+  }
 }

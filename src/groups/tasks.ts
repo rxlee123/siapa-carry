@@ -35,7 +35,7 @@ export function availableTaskActions(task: Task, memberId: number | null): Membe
 
 export type TaskEventKind = `task_${
   "created" | "updated" | "reordered" | "deleted" | "claimed" | "released" |
-  "accepted" | "declined" | "finished" | "reopened" | "assigned"
+  "accepted" | "declined" | "finished" | "reopened" | "assigned" | "evidence_updated"
 }`;
 
 const taskColumns = `id, position, title, description, effort, status, holder_member_id AS holderMemberId,
@@ -63,9 +63,9 @@ export function logTaskEvent(
 ) {
   const task = after ?? before;
   if (!task) throw new Error("A Task event needs a before or after value");
-  // Keep the Group ID in its own column rather than duplicating it in snapshots.
+  // Keep the Group ID in its own column and record Evidence presence, not the URL.
   const snapshot = ({ id, position, title, description, effort, status, holderMemberId, evidenceUrl, doneAt, updatedAt }: Task) =>
-    ({ id, position, title, description, effort, status, holderMemberId, evidenceUrl, doneAt, updatedAt });
+    ({ id, position, title, description, effort, status, holderMemberId, hasEvidence: evidenceUrl !== null, doneAt, updatedAt });
   const detail = JSON.stringify({ before: before && snapshot(before), after: after && snapshot(after) });
   db.query(
     `INSERT INTO events (group_id, member_id, task_id, kind, detail, created_at)

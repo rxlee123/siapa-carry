@@ -108,7 +108,7 @@ test("Members can claim, finish, reopen and release only as allowed by status an
   }
   await expectError(await act(id, "reopen", holder.cookie), 409, "invalid_task_transition");
   for (const evidenceUrl of ["ftp://example.com/work", "https://", "https://example.com/" + "x".repeat(500)]) {
-    await expectError(await act(id, "finish", holder.cookie, { evidenceUrl }), 400, "invalid");
+    await expectError(await act(id, "finish", holder.cookie, { evidenceUrl }), 400, "invalid_evidence_url");
   }
   expect((await act(id, "finish", holder.cookie, { evidenceUrl: " https://example.com/work " })).status).toBe(200);
   expect((await state()).tasks[0]).toMatchObject({ status: "done", holderMemberId: holder.memberId,

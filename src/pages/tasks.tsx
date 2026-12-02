@@ -1,11 +1,10 @@
 import type { GroupState } from "../groups/store.ts";
-import { TASK_EFFORT_VALUES, TASK_STATUSES, type MemberTaskAction } from "../groups/tasks.ts";
+import { TASK_EFFORT_VALUES, TASK_STATUSES } from "../groups/tasks.ts";
 import type { Translate } from "../types.ts";
+import { EvidenceLink } from "./evidence.tsx";
 
 type Task = GroupState["tasks"][number];
 type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members"> & { t: Translate };
-
-const actionLabel = (t: Translate, action: MemberTaskAction) => t(`task.${action === "finish" ? "done" : action}`);
 
 export function EffortBar({ effort, t }: { effort: GroupState["effort"]; t: Translate }) {
   return (
@@ -42,6 +41,18 @@ function TaskButton({ action, label, position }: { action: string; label: string
   );
 }
 
+function EvidenceForm({ mode, url, t }: { mode: "finish" | "evidence"; url: string | null; t: Translate }) {
+  return (
+    <form class="task-evidence-form" method="post" data-task-form={mode}>
+      <label class="field"><span>{t("task.evidence_optional")}</span>
+        <input type="text" inputmode="url" name="evidenceUrl" value={url ?? ""} maxlength={500} />
+      </label>
+      <button class="button button-primary" type="submit" disabled>{t(mode === "finish" ? "task.done" : "task.save_evidence")}</button>
+      <p class="form-feedback" role="status" data-task-evidence-feedback />
+    </form>
+  );
+}
+
 function TaskRow({ task, index, length, isLeader, t }: {
   task: Task; index: number; length: number; isLeader: boolean; t: Translate;
 }) {
@@ -55,10 +66,11 @@ function TaskRow({ task, index, length, isLeader, t }: {
         <small class={`task-badge task-status-${task.status}`}>{task.statusLabel}</small>
         <small>{task.holderLabel}</small>
       </div>
+      {task.status === "done" && task.evidenceUrl && <EvidenceLink url={task.evidenceUrl} t={t} />}
       {(task.actions.some((action) => action !== "finish") || isLeader) && (
         <div class="actions">
           {task.actions.filter((action) => action !== "finish").map((action) => (
-            <TaskButton key={action} action={action} label={actionLabel(t, action)} />
+            <TaskButton key={action} action={action} label={t(`task.${action}`)} />
           ))}
           {isLeader && <>
             <TaskButton action="edit" label={t("task.edit")} />
@@ -69,14 +81,12 @@ function TaskRow({ task, index, length, isLeader, t }: {
           </>}
         </div>
       )}
-      {task.actions.includes("finish") && (
-        <form class="task-finish" method="post" data-task-form="finish">
-          <label class="field"><span>{t("task.evidence_optional")}</span>
-            <input type="text" inputmode="url" name="evidenceUrl" maxlength={500} />
-          </label>
-          <button class="button button-primary" type="submit" disabled>{actionLabel(t, "finish")}</button>
-          <p class="form-feedback" role="status" data-task-finish-feedback />
-        </form>
+      {task.actions.includes("finish") && <EvidenceForm mode="finish" url={task.evidenceUrl} t={t} />}
+      {task.status === "done" && (isLeader || task.actions.includes("reopen")) && (
+        <details class="task-evidence-editor" data-task-evidence-editor>
+          <summary>{t("task.edit_evidence")}</summary>
+          <EvidenceForm mode="evidence" url={task.evidenceUrl} t={t} />
+        </details>
       )}
     </li>
   );
@@ -123,7 +133,10 @@ export function GroupTasks({ tasks, viewer, members, t }: TasksProps) {
       data-accept={t("task.accept")} data-decline={t("task.decline")} data-finish={t("task.done")} data-reopen={t("task.reopen")}
       data-edit={t("task.edit")} data-assign={t("task.assign")} data-delete={t("task.delete")}
       data-move-up={t("task.move_up")} data-move-down={t("task.move_down")} data-confirm-delete={t("task.confirm_delete")}
-      data-evidence={t("task.evidence_optional")} data-undo={t("task.undo")} data-released={t("task.released")} data-reopened={t("task.reopened")}
+      data-evidence-optional={t("task.evidence_optional")} data-evidence-link={t("task.evidence")}
+      data-evidence-self-reported={t("task.self_reported")} data-edit-evidence={t("task.edit_evidence")}
+      data-save-evidence={t("task.save_evidence")} data-evidence-saved={t("task.evidence_saved")}
+      data-undo={t("task.undo")} data-released={t("task.released")} data-reopened={t("task.reopened")}
       data-discard={t("task.discard_edits")}>
       <h2>{t("group.tasks")}</h2>
       {viewer.isLeader && <>

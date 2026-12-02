@@ -12,6 +12,7 @@ import { groupRoutes } from "./routes/groups.tsx";
 import { healthzRoute } from "./routes/healthz.ts";
 import { landingRoute } from "./routes/landing.tsx";
 import { meRoute } from "./routes/me.tsx";
+import { receiptRoute } from "./routes/receipt.tsx";
 import { taskRoutes } from "./routes/tasks.ts";
 import type { AppEnv, Deps } from "./types.ts";
 
@@ -41,6 +42,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route("/", meRoute);
   app.route("/", createBriefRoutes());
   app.route("/", groupRoutes);
+  app.route("/", receiptRoute);
   app.route("/", taskRoutes);
 
   app.onError(errorHandler(renderErrorPage));
