@@ -3,8 +3,9 @@
  * Requests to /api send JSON or multipart and surface translated error replies.
  */
 (() => {
-  async function api(method, url, body) {
+  async function api(method, url, body, sampleMember) {
     const headers = { Accept: "application/json" };
+    if (sampleMember) headers["X-Sample-Member"] = sampleMember;
     const init = { method, headers, credentials: "same-origin" };
     if (body !== undefined) {
       if (body instanceof FormData) {
@@ -107,7 +108,12 @@
     });
   }
 
+  function groupApi(page) {
+    return (method, url, body) => api(method, url, body, page?.dataset.sampleMember);
+  }
+
   function setupGroupForm(form) {
+    const api = groupApi(form.closest("[data-group-page]"));
     const submit = form.querySelector("button[type=submit]");
     const feedback = form.querySelector("[data-group-form-feedback]");
     const fileInput = form.querySelector("[data-brief-file]");
@@ -116,30 +122,33 @@
     const uploadFeedback = form.querySelector("[data-brief-feedback]");
     const fallback = form.dataset.requestError;
 
-    upload.addEventListener("click", () => fileInput.click());
-    fileInput.addEventListener("change", async () => {
-      const file = fileInput.files[0];
-      if (!file || submit.disabled) return;
-      submit.disabled = upload.disabled = brief.readOnly = true;
-      uploadFeedback.textContent = "";
-      try {
-        const body = new FormData();
-        body.append("file", file);
-        const { text, truncated } = await api("POST", "/api/briefs/extract", body);
-        brief.value = text;
-        if (truncated) uploadFeedback.textContent = uploadFeedback.dataset.truncated;
-      } catch (error) {
-        showError(uploadFeedback, error, fallback);
-      } finally {
-        fileInput.value = "";
-        submit.disabled = upload.disabled = brief.readOnly = false;
-      }
-    });
+    if (upload && fileInput) {
+      upload.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files[0];
+        if (!file || submit.disabled) return;
+        submit.disabled = upload.disabled = brief.readOnly = true;
+        uploadFeedback.textContent = "";
+        try {
+          const body = new FormData();
+          body.append("file", file);
+          const { text, truncated } = await api("POST", "/api/briefs/extract", body);
+          brief.value = text;
+          if (truncated) uploadFeedback.textContent = uploadFeedback.dataset.truncated;
+        } catch (error) {
+          showError(uploadFeedback, error, fallback);
+        } finally {
+          fileInput.value = "";
+          submit.disabled = upload.disabled = brief.readOnly = false;
+        }
+      });
+    }
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (submit.disabled) return;
-      submit.disabled = upload.disabled = true;
+      submit.disabled = true;
+      if (upload) upload.disabled = true;
       feedback.textContent = "";
       const body = Object.fromEntries(new FormData(form));
       try {
@@ -152,10 +161,12 @@
         }
       } catch (error) {
         showError(feedback, error, fallback);
-        submit.disabled = upload.disabled = false;
+        submit.disabled = false;
+        if (upload) upload.disabled = false;
       }
     });
-    submit.disabled = upload.disabled = false;
+    submit.disabled = false;
+    if (upload) upload.disabled = false;
   }
 
   function setupBriefToggle(page) {
@@ -374,7 +385,7 @@
     section.querySelector("[data-tasks-empty]").hidden = tasks.length !== 0;
   }
 
-  function setupTaskControls(section, path, mutate) {
+  function setupTaskControls(section, path, mutate, api) {
     const labels = section.dataset;
     const feedback = section.querySelector("[data-task-feedback]");
     const notices = section.querySelector("[data-task-notices]");
@@ -535,6 +546,7 @@
   }
 
   function setupGroupPage(page) {
+    const api = groupApi(page);
     const path = page.dataset.groupPage;
     const fallback = page.dataset.requestError;
     const members = page.querySelector("[data-group-members]");
@@ -579,7 +591,10 @@
           if (draftButton) setDraftLabel(state.ai.isRedraft);
         });
       } catch (error) {
-        if (id === refreshId && !mutating && error.status === 404) window.location.reload();
+        if (id === refreshId && !mutating) {
+          if (error.code === "invalid_sample_member") window.location.replace(window.location.pathname);
+          else if (error.status === 404) window.location.reload();
+        }
       } finally {
         if (id === refreshId) polling = false;
       }
@@ -600,7 +615,12 @@
       }
     }
 
-    const taskControls = setupTaskControls(taskSection, path, mutate);
+    const taskControls = setupTaskControls(taskSection, path, mutate, api);
+    const switcher = page.querySelector("[data-sample-switcher]");
+    switcher?.addEventListener("submit", (event) => {
+      // Don't change actors while a Claim or other Task change is still being saved.
+      if (mutating) event.preventDefault();
+    });
     const splitButton = taskSection.querySelector("[data-group-split]");
     if (splitButton) {
       const feedback = taskSection.querySelector("[data-task-feedback]");

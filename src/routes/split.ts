@@ -1,6 +1,6 @@
 import { Hono } from "hono";
-import { requireAccount } from "../auth/session.ts";
-import { logGroupEvent, readGroupState, requireGroupLeader } from "../groups/store.ts";
+import { readGroupAccess } from "../auth/group-access.ts";
+import { logGroupEvent, readGroupState } from "../groups/store.ts";
 import { ApiError } from "../http/errors.ts";
 import { requireJson } from "../http/validate.ts";
 import { split, type SplitMember, type SplitTask } from "../split.ts";
@@ -8,12 +8,12 @@ import type { AppEnv } from "../types.ts";
 
 export const splitRoutes = new Hono<AppEnv>();
 
-splitRoutes.post("/api/groups/:id/split", (c) => {
-  const { id: accountId } = requireAccount(c);
+splitRoutes.post("/api/groups/:id/split", async (c) => {
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const groupId = c.req.param("id");
   const result = db.transaction(() => {
-    const { leaderId } = requireGroupLeader(db, groupId, accountId);
+    const { group, leaderId } = access.requireLeader(groupId);
     requireJson(c);
     const members = db.query<Pick<SplitMember, "id" | "joinedAt">, { groupId: string }>(
       `SELECT id, joined_at AS joinedAt FROM members
@@ -49,7 +49,8 @@ splitRoutes.post("/api/groups/:id/split", (c) => {
     );
     for (const proposal of proposals) propose.run({ groupId, ...proposal, now: timestamp });
     logGroupEvent(db, groupId, leaderId, "split", timestamp, JSON.stringify({ proposedCount: proposals.length, totals }));
-    return { proposals, totals, state: readGroupState(db, groupId, accountId, c.var.t, c.var.deps.ai.available) };
+    const identity = { memberId: leaderId, signedIn: c.var.account !== null };
+    return { proposals, totals, state: readGroupState(db, group, identity, c.var.t, !group.isSample && c.var.deps.ai.available) };
   }).immediate();
   return c.json(result);
 });

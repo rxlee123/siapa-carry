@@ -1,8 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { requireAccount } from "../auth/session.ts";
+import { readGroupAccess } from "../auth/group-access.ts";
 import { normalizeEvidenceUrl } from "../groups/evidence.ts";
-import { requireGroupLeader } from "../groups/store.ts";
 import {
   getTask, listTasks, logTaskEvent, MEMBER_TASK_TRANSITIONS, TASK_EFFORT_VALUES, TASK_LIMIT, TASK_STATUSES,
   type MemberTaskAction, type TaskEventKind, type TaskRecord, type TaskStatus,
@@ -38,14 +37,14 @@ const invalidTransition = (action: string) => action === "claim"
 export const taskRoutes = new Hono<AppEnv>();
 
 taskRoutes.post("/api/groups/:id/tasks", async (c) => {
-  const { id: accountId } = requireAccount(c);
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const groupId = c.req.param("id");
-  requireGroupLeader(db, groupId, accountId);
+  access.requireLeader(groupId);
   requireJson(c);
   const fields = await readJson(c, createSchema, fieldKeys);
   const id = db.transaction(() => {
-    const { leaderId } = requireGroupLeader(db, groupId, accountId);
+    const { leaderId } = access.requireLeader(groupId);
     const { count, position } = db.query<{ count: number; position: number }, { groupId: string }>(
       "SELECT COUNT(*) AS count, COALESCE(MAX(position) + 1, 0) AS position FROM tasks WHERE group_id = $groupId",
     ).get({ groupId })!;
@@ -62,16 +61,16 @@ taskRoutes.post("/api/groups/:id/tasks", async (c) => {
 });
 
 taskRoutes.patch("/api/tasks/:id", async (c) => {
-  const { id: accountId } = requireAccount(c);
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const id = intParam(c, "id");
-  requireGroupLeader(db, getTask(db, id).groupId, accountId);
+  access.requireLeader(access.requireTask(id).groupId);
   requireJson(c);
   const patch = await readJson(c, patchSchema, fieldKeys);
   db.transaction(() => {
-    const before = getTask(db, id);
+    const before = access.requireTask(id);
     const { groupId } = before;
-    const { leaderId } = requireGroupLeader(db, groupId, accountId);
+    const { leaderId } = access.requireLeader(groupId);
     const { title = before.title, description = before.description, effort = before.effort, position } = patch;
     const timestamp = now().toISOString();
     if (position !== undefined) {
@@ -93,27 +92,24 @@ taskRoutes.patch("/api/tasks/:id", async (c) => {
 });
 
 taskRoutes.patch("/api/tasks/:id/evidence", async (c) => {
-  const { id: accountId } = requireAccount(c);
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const id = intParam(c, "id");
 
   function requireEvidenceEditor(task: TaskRecord) {
-    const actor = db.query<{ id: number; role: string }, { groupId: string; accountId: number }>(
-      "SELECT id, role FROM members WHERE group_id = $groupId AND account_id = $accountId AND removed_at IS NULL",
-    ).get({ groupId: task.groupId, accountId });
-    if (!actor || (actor.id !== task.holderMemberId && actor.role !== "leader")) {
-      throw new ApiError(403, "not_task_holder", "error.not_task_holder");
-    }
+    const error = new ApiError(403, "not_task_holder", "error.not_task_holder");
+    const actor = access.requireMember(task.groupId, error);
+    if (actor.id !== task.holderMemberId && actor.role !== "leader") throw error;
     if (task.status !== "done") throw invalidTransition("evidence");
     return actor.id;
   }
 
-  requireEvidenceEditor(getTask(db, id));
+  requireEvidenceEditor(access.requireTask(id));
   requireJson(c);
   const body = await readJson(c, editEvidenceSchema, fieldKeys);
   const evidenceUrl = normalizeEvidenceUrl(body.evidenceUrl);
   db.transaction(() => {
-    const before = getTask(db, id);
+    const before = access.requireTask(id);
     const actorId = requireEvidenceEditor(before);
     if (before.evidenceUrl === evidenceUrl) return;
     const timestamp = now().toISOString();
@@ -124,14 +120,14 @@ taskRoutes.patch("/api/tasks/:id/evidence", async (c) => {
   return c.json({ ok: true });
 });
 
-taskRoutes.delete("/api/tasks/:id", (c) => {
-  const { id: accountId } = requireAccount(c);
+taskRoutes.delete("/api/tasks/:id", async (c) => {
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const id = intParam(c, "id");
   db.transaction(() => {
-    const before = getTask(db, id);
+    const before = access.requireTask(id);
     const { groupId } = before;
-    const { leaderId } = requireGroupLeader(db, groupId, accountId);
+    const { leaderId } = access.requireLeader(groupId);
     const timestamp = now().toISOString();
     logTaskEvent(db, groupId, leaderId, "task_deleted", timestamp, before, null);
     db.query("DELETE FROM tasks WHERE id = $id").run({ id });
@@ -144,30 +140,28 @@ taskRoutes.delete("/api/tasks/:id", (c) => {
 });
 
 taskRoutes.post("/api/tasks/:id/:action", async (c) => {
-  const { id: accountId } = requireAccount(c);
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const id = intParam(c, "id");
+  const { groupId } = access.requireTask(id);
   const action = c.req.param("action");
   const isMemberAction = (value: string): value is MemberTaskAction => Object.hasOwn(MEMBER_TASK_TRANSITIONS, value);
   if (action !== "assign" && !isMemberAction(action)) throw new ApiError(404, "not_found", "error.not_found");
 
   function requireActor(groupId: string) {
-    const actor = db.query<{ id: number; role: string }, { groupId: string; accountId: number }>(
-      `SELECT id, role FROM members WHERE group_id = $groupId AND account_id = $accountId AND removed_at IS NULL`,
-    ).get({ groupId, accountId });
-    if (!actor) throw new ApiError(403, "not_a_member", "error.not_a_member");
+    const actor = access.requireMember(groupId);
     if (action === "assign" && actor.role !== "leader") throw new ApiError(403, "leader_only", "error.leader_only");
     return actor.id;
   }
 
-  requireActor(getTask(db, id).groupId);
+  requireActor(groupId);
   requireJson(c);
   const command = action === "assign"
     ? { action, assignment: await readJson(c, assignSchema, fieldKeys) } as const
     : { action, finish: action === "finish" ? await readJson(c, finishSchema, fieldKeys) : null } as const;
 
   db.transaction(() => {
-    const before = getTask(db, id);
+    const before = access.requireTask(id);
     const { groupId } = before;
     const actorId = requireActor(groupId);
     const timestamp = now().toISOString();

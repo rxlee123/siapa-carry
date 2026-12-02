@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { readGroupAccess } from "../auth/group-access.ts";
 import { redirectToLogin, requireAccount } from "../auth/session.ts";
-import { getGroup, groupNotFound, logGroupEvent, readGroupState, requireGroupLeader } from "../groups/store.ts";
+import { getGroup, groupNotFound, isSampleGroup, logGroupEvent, readGroupState } from "../groups/store.ts";
 import { returnMemberTasksToOpen } from "../groups/tasks.ts";
 import { ApiError } from "../http/errors.ts";
 import { intParam, readJson, requireJson } from "../http/validate.ts";
@@ -28,16 +29,22 @@ groupRoutes.get("/new", (c) => {
   return c.html(<NewGroupPage account={account} locale={locale} t={t} />);
 });
 
-groupRoutes.get("/g/:id", (c) => {
+groupRoutes.get("/g/:id", async (c) => {
   const { account, deps, locale, t } = c.var;
-  const state = readGroupState(deps.db, c.req.param("id"), account?.id ?? null, t, deps.ai.available);
-  const groupUrl = new URL("/g/" + state.group.id, deps.config.publicUrl).href;
-  return c.html(<GroupPage account={account} locale={locale} t={t} state={state} groupUrl={groupUrl} />);
+  const access = await readGroupAccess(c);
+  const group = getGroup(deps.db, c.req.param("id"));
+  const { actor, signedIn, canActAsSample } = access.resolve(group);
+  const state = readGroupState(deps.db, group, { memberId: actor?.id ?? null, signedIn }, t, !group.isSample && deps.ai.available);
+  const groupUrl = new URL("/g/" + group.id, deps.config.publicUrl).href;
+  return c.html(<GroupPage account={account} locale={locale} t={t} state={state} groupUrl={groupUrl} canActAsSample={canActAsSample} />);
 });
 
-groupRoutes.get("/api/groups/:id/state", (c) => {
-  const { account, deps, t } = c.var;
-  return c.json(readGroupState(deps.db, c.req.param("id"), account?.id ?? null, t, deps.ai.available));
+groupRoutes.get("/api/groups/:id/state", async (c) => {
+  const { deps, t } = c.var;
+  const access = await readGroupAccess(c);
+  const group = getGroup(deps.db, c.req.param("id"));
+  const { actor, signedIn } = access.resolve(group);
+  return c.json(readGroupState(deps.db, group, { memberId: actor?.id ?? null, signedIn }, t, !group.isSample && deps.ai.available));
 });
 
 groupRoutes.post("/api/groups", async (c) => {
@@ -62,11 +69,13 @@ groupRoutes.post("/api/groups", async (c) => {
 });
 
 groupRoutes.post("/api/groups/:id/join", (c) => {
-  const { id: accountId } = requireAccount(c);
   const { db, now } = c.var.deps;
   const id = c.req.param("id");
+  const sampleError = () => new ApiError(403, "sample_group", "error.sample_group");
+  if (isSampleGroup(db, id)) throw sampleError();
+  const { id: accountId } = requireAccount(c);
   const memberId = db.transaction(() => {
-    if (getGroup(db, id).isSample) throw new ApiError(403, "sample_group", "error.sample_group");
+    if (getGroup(db, id).isSample) throw sampleError();
     const member = db.query<{ id: number; removedAt: string | null }, { id: string; accountId: number }>(
       "SELECT id, removed_at AS removedAt FROM members WHERE group_id = $id AND account_id = $accountId",
     ).get({ id, accountId });
@@ -92,14 +101,14 @@ groupRoutes.post("/api/groups/:id/join", (c) => {
 });
 
 groupRoutes.patch("/api/groups/:id", async (c) => {
-  const { id: accountId } = requireAccount(c);
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const id = c.req.param("id");
-  requireGroupLeader(db, id, accountId);
+  access.requireLeader(id);
   requireJson(c);
   const patch = await readJson(c, updateGroupSchema);
   db.transaction(() => {
-    const { group, leaderId } = requireGroupLeader(db, id, accountId);
+    const { group, leaderId } = access.requireLeader(id);
     const { title = group.title, dueDate = group.dueDate, brief = group.brief } = patch;
     const timestamp = now().toISOString();
     db.query(
@@ -110,12 +119,12 @@ groupRoutes.patch("/api/groups/:id", async (c) => {
   return c.json({ ok: true });
 });
 
-groupRoutes.delete("/api/groups/:id/members/:memberId", (c) => {
-  const { id: accountId } = requireAccount(c);
+groupRoutes.delete("/api/groups/:id/members/:memberId", async (c) => {
+  const access = await readGroupAccess(c);
   const { db, now } = c.var.deps;
   const id = c.req.param("id");
   db.transaction(() => {
-    const { leaderId } = requireGroupLeader(db, id, accountId);
+    const { leaderId } = access.requireLeader(id);
     const memberId = intParam(c, "memberId");
     const member = db.query<{ role: string }, { id: string; memberId: number }>(
       "SELECT role FROM members WHERE group_id = $id AND id = $memberId AND removed_at IS NULL",
@@ -132,14 +141,14 @@ groupRoutes.delete("/api/groups/:id/members/:memberId", (c) => {
 });
 
 groupRoutes.delete("/api/groups/:id", async (c) => {
-  const { id: accountId } = requireAccount(c);
+  const access = await readGroupAccess(c);
   const { db } = c.var.deps;
   const id = c.req.param("id");
-  requireGroupLeader(db, id, accountId);
+  access.requireLeader(id);
   requireJson(c);
   const { confirmTitle } = await readJson(c, confirmationSchema);
   db.transaction(() => {
-    const { group } = requireGroupLeader(db, id, accountId);
+    const { group } = access.requireLeader(id);
     if (confirmTitle !== group.title) throw new ApiError(400, "confirm_title_mismatch", "error.confirm_title_mismatch");
     db.query("DELETE FROM groups WHERE id = $id").run({ id });
   }).immediate();

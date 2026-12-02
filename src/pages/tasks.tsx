@@ -4,7 +4,9 @@ import type { Translate } from "../types.ts";
 import { EvidenceLink } from "./evidence.tsx";
 
 type Task = GroupState["tasks"][number];
-type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members" | "splitSummary"> & { t: Translate; draft: GroupState["ai"] | null };
+type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members" | "splitSummary"> & {
+  t: Translate; draft: GroupState["ai"] | null; isSample: boolean;
+};
 
 export function EffortBar({ effort, t }: { effort: GroupState["effort"]; t: Translate }) {
   return (
@@ -139,9 +141,9 @@ function TaskEditor({ mode, t, members, initiallyOpen = false }: {
   );
 }
 
-export function GroupTasks({ tasks, viewer, members, splitSummary, t, draft }: TasksProps) {
+export function GroupTasks({ tasks, viewer, members, splitSummary, t, draft, isSample }: TasksProps) {
   return (
-    <section class="card" data-task-section data-claim={t("task.claim")} data-release={t("task.release")}
+    <section class="card" id={isSample ? "sample-tasks" : undefined} data-task-section data-claim={t("task.claim")} data-release={t("task.release")}
       data-accept={t("task.accept")} data-decline={t("task.decline")} data-finish={t("task.done")} data-reopen={t("task.reopen")}
       data-edit={t("task.edit")} data-assign={t("task.assign")} data-delete={t("task.delete")}
       data-move-up={t("task.move_up")} data-move-down={t("task.move_down")} data-confirm-delete={t("task.confirm_delete")}
@@ -168,7 +170,7 @@ export function GroupTasks({ tasks, viewer, members, splitSummary, t, draft }: T
           <button type="button" class="button button-primary" data-group-split disabled>{t("split.suggest")}</button>
         </div>
         {draft && <p class="alert alert-error draft-feedback" role="alert" data-draft-feedback />}
-        <TaskEditor mode="create" t={t} members={members} initiallyOpen={!draft} />
+        <TaskEditor mode="create" t={t} members={members} initiallyOpen={!draft && !isSample} />
         <TaskEditor mode="edit" t={t} members={members} />
         <TaskEditor mode="assign" t={t} members={members} />
       </>}

@@ -6,7 +6,7 @@ import { EffortBar, GroupTasks } from "./tasks.tsx";
 
 type PageProps = { locale: Locale; t: Translate; account: Account | null };
 
-function GroupFieldsForm({ t, group }: { t: Translate; group?: GroupFields }) {
+function GroupFieldsForm({ t, group, allowUpload = true }: { t: Translate; group?: GroupFields; allowUpload?: boolean }) {
   return (
     <>
       <div class="field">
@@ -21,13 +21,13 @@ function GroupFieldsForm({ t, group }: { t: Translate; group?: GroupFields }) {
         <label for="group-brief">{t("group.brief")}</label>
         <textarea id="group-brief" name="brief" rows={8} maxlength={20000}>{group?.brief ?? ""}</textarea>
       </div>
-      <div class="field">
+      {allowUpload && <div class="field">
         <input type="file" accept=".pdf,.docx" data-brief-file hidden />
         <div class="actions">
           <button type="button" class="button button-secondary" data-brief-upload disabled>{t("brief.upload")}</button>
         </div>
         <p class="form-feedback" role="status" data-brief-feedback data-truncated={t("brief.truncated")} />
-      </div>
+      </div>}
     </>
   );
 }
@@ -49,16 +49,35 @@ export function NewGroupPage({ locale, t, account }: PageProps) {
   );
 }
 
-export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & { state: GroupState; groupUrl: string }) {
+function SampleGuide({ t, path, signedIn, canActAsSample }: {
+  t: Translate; path: string; signedIn: boolean; canActAsSample: boolean;
+}) {
+  return (
+    <section class="card sample-guide" aria-labelledby="sample-guide-heading">
+      <h2 id="sample-guide-heading">{t("sample.guide")}</h2>
+      <ol class="sample-steps">
+        <li><a href="#sample-tasks">{t("sample.step_split", { split: t("split.suggest") })}</a></li>
+        <li>{t("sample.step_finish")}{canActAsSample && <> <a href="#sample-actor">{t("sample.switch_member")}</a></>}</li>
+        <li><a href={`${path}/receipt`}>{t("sample.step_receipt")}</a></li>
+      </ol>
+      <a class="button button-secondary" href={signedIn ? "/new" : "/login?next=/new"}>{t("sample.start_own")}</a>
+    </section>
+  );
+}
+
+export function GroupPage({ locale, t, account, state, groupUrl, canActAsSample }: PageProps & {
+  state: GroupState; groupUrl: string; canActAsSample: boolean;
+}) {
   const { group, members, tasks, effort, splitSummary, events, viewer, ai } = state;
   const path = "/g/" + group.id;
   const apiPath = "/api/groups/" + group.id;
   return (
     <Layout locale={locale} t={t} account={account} title={group.title}>
       <div class="group-page" data-group-page={apiPath} data-request-error={t("error.internal")}
+        data-sample-member={canActAsSample ? viewer.memberId ?? undefined : undefined}
         data-signed-in={String(viewer.signedIn)} data-is-member={String(viewer.isMember)} data-is-leader={String(viewer.isLeader)}>
         <header>
-          {group.isSample && <p class="muted">{t("group.sample")}</p>}
+          {group.isSample && <p class="sample-badge" title={t("group.sample")}>{t("sample.badge")}</p>}
           <h1>{group.title}</h1>
           <p>{t("group.due_date")}{" · "}<time datetime={group.dueDate}>{group.dueDate}</time></p>
           {!viewer.signedIn && !group.isSample && (
@@ -71,6 +90,8 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
           )}
           <p class="form-feedback" role="status" data-group-feedback />
         </header>
+
+        {group.isSample && <SampleGuide t={t} path={path} signedIn={viewer.signedIn} canActAsSample={canActAsSample} />}
 
         <section class="card">
           <div class="field">
@@ -119,8 +140,21 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
         </section>
 
         <EffortBar effort={effort} t={t} />
+        {canActAsSample && (
+          <form id="sample-view" class="card sample-switcher" method="get" action={`${path}#sample-view`} data-sample-switcher>
+            <label class="field" for="sample-actor">
+              <span>{t("sample.viewing_as")}</span>
+              <select id="sample-actor" name="as">
+                {members.map((member) => (
+                  <option key={member.id} value={member.id} selected={member.id === viewer.memberId}>{member.displayName}</option>
+                ))}
+              </select>
+            </label>
+            <button class="button button-secondary" type="submit">{t("sample.switch_member")}</button>
+          </form>
+        )}
         <GroupTasks tasks={tasks} viewer={viewer} members={members} splitSummary={splitSummary} t={t}
-          draft={ai.available && !group.isSample ? ai : null} />
+          isSample={group.isSample} draft={ai.available && !group.isSample ? ai : null} />
 
         <section class="card">
           <h2>{t("group.change_log")}</h2>
@@ -139,7 +173,7 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
             <details class="card">
               <summary>{t("group.edit")}</summary>
               <form method="post" action={apiPath} data-group-form="edit" data-request-error={t("error.internal")}>
-                <GroupFieldsForm t={t} group={group} />
+                <GroupFieldsForm t={t} group={group} allowUpload={!group.isSample} />
                 <button class="button button-primary" type="submit" disabled>{t("group.save")}</button>
                 <p class="form-feedback" role="status" data-group-form-feedback />
               </form>

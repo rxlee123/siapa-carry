@@ -10,7 +10,6 @@ type GroupRow = GroupFields & { id: string; isSample: 0 | 1 };
 export type Group = GroupFields & { id: string; isSample: boolean };
 type MemberRow = {
   id: number;
-  accountId: number | null;
   displayName: string | null;
   role: "leader" | "member";
   joinedAt: string;
@@ -38,6 +37,10 @@ export function getGroup(db: Database, id: string): Group {
   ).get({ id });
   if (!row) throw groupNotFound();
   return { ...row, isSample: row.isSample === 1 };
+}
+
+export function isSampleGroup(db: Database, id: string): boolean {
+  return Boolean(db.query("SELECT 1 FROM groups WHERE id = $id AND is_sample = 1").get({ id }));
 }
 
 export function requireGroupLeader(db: Database, groupId: string, accountId: number) {
@@ -74,17 +77,17 @@ export function readDraftHistory(db: Database, groupId: string) {
 
 export type GroupState = ReturnType<typeof readGroupState>;
 
-export function readGroupState(db: Database, id: string, accountId: number | null, t: Translate, aiAvailable: boolean) {
+export function readGroupState(db: Database, group: Group, identity: { memberId: number | null; signedIn: boolean }, t: Translate, aiAvailable: boolean) {
+  const { id } = group;
   return db.transaction(() => {
-    const group = getGroup(db, id);
     const rows = db.query<MemberRow, { id: string }>(
-      `SELECT m.id, m.account_id AS accountId, COALESCE(a.display_name, m.sample_name) AS displayName,
+      `SELECT m.id, COALESCE(a.display_name, m.sample_name) AS displayName,
               m.role, m.joined_at AS joinedAt
        FROM members m LEFT JOIN accounts a ON a.id = m.account_id
        WHERE m.group_id = $id AND m.removed_at IS NULL
        ORDER BY m.joined_at, m.id`,
     ).all({ id });
-    const member = accountId === null ? undefined : rows.find((row) => row.accountId === accountId);
+    const member = rows.find((row) => row.id === identity.memberId);
     const members = rows.map((row) => ({
       id: row.id, displayName: row.displayName ?? t("group.former_member"), role: row.role, joinedAt: row.joinedAt,
     }));
@@ -125,7 +128,7 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
       return { ...event, detail, message };
     });
     const viewer = {
-      signedIn: accountId !== null,
+      signedIn: identity.signedIn,
       isMember: member !== undefined,
       isLeader: member?.role === "leader",
       memberId: member?.id ?? null,
