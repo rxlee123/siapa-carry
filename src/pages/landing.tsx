@@ -21,7 +21,7 @@ export function LandingPage({ locale, t, account, groups = [] }: LandingPageProp
             <h1>{instance.name}</h1>
             <p class="lead">{t("app.tagline")}</p>
             <div class="actions">
-              <form method="post" action="/sample" data-sample-start data-request-error={t("error.internal")}>
+              <form method="post" action="/sample" class="tutorial-only" data-sample-start data-request-error={t("error.internal")}>
                 <button class="button button-primary" type="submit">{t("landing.try_sample")}</button>
               </form>
               <a class="button button-secondary" href="/new">
@@ -31,7 +31,7 @@ export function LandingPage({ locale, t, account, groups = [] }: LandingPageProp
             <p class="form-feedback" role="status" data-sample-feedback />
           </div>
 
-          <aside class="hero-preview" aria-hidden="true">
+          <aside class="hero-preview tutorial-only" aria-hidden="true">
             <div class="hero-preview-head">
               <span class="hero-preview-title">{t("effort.heading")}</span>
               <span class="hero-preview-total">{t("effort.total", { points: 16 })}</span>
@@ -70,7 +70,7 @@ export function LandingPage({ locale, t, account, groups = [] }: LandingPageProp
 
       {account && <MyGroupsPreview groups={groups} t={t} />}
 
-      <ol class="steps">
+      <ol class="steps tutorial-only">
         <li class="step-card">
           <span class="step-num" aria-hidden="true">
             1

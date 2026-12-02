@@ -52,6 +52,36 @@ export function Layout({ locale, t, account, hideAccountNav, title, moduleScript
                   <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
                 </svg>
               </button>
+              <details class="settings-menu" data-settings-menu>
+                <summary
+                  class="nav-link settings-toggle"
+                  aria-label={t("nav.settings")}
+                  title={t("nav.settings")}
+                >
+                  <svg class="settings-icon" viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                </summary>
+                <div class="settings-panel">
+                  <p class="settings-title">{t("nav.settings")}</p>
+                  <button
+                    type="button"
+                    class="settings-switch-row"
+                    role="switch"
+                    aria-checked="false"
+                    data-tutorial-toggle
+                  >
+                    <span class="settings-switch-copy">
+                      <strong>{t("settings.hide_tutorial")}</strong>
+                      <span class="muted">{t("settings.hide_tutorial_hint")}</span>
+                    </span>
+                    <span class="settings-switch-track" aria-hidden="true">
+                      <span class="settings-switch-thumb" />
+                    </span>
+                  </button>
+                </div>
+              </details>
               {!hideAccountNav && <nav class="header-nav" aria-label={instance.name}>
                 {account ? (
                   <>

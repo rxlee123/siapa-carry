@@ -39,9 +39,13 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.use("*", async (c, next) => {
     await next();
     const theme = getCookie(c, "theme");
-    if ((theme === "dark" || theme === "light") && c.res.headers.get("content-type")?.includes("text/html")) {
+    const hideTutorial = getCookie(c, "hide_tutorial") === "1";
+    const attrs: string[] = [];
+    if (theme === "dark" || theme === "light") attrs.push(`data-theme="${theme}"`);
+    if (hideTutorial) attrs.push('data-hide-tutorial="1"');
+    if (attrs.length > 0 && c.res.headers.get("content-type")?.includes("text/html")) {
       const html = await c.res.text();
-      c.res = new Response(html.replace("<html ", `<html data-theme="${theme}" `), {
+      c.res = new Response(html.replace("<html ", `<html ${attrs.join(" ")} `), {
         status: c.res.status,
         headers: c.res.headers,
       });

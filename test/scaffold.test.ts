@@ -50,6 +50,12 @@ describe("scaffold smoke tests", () => {
     const dark = await app.request("/", { headers: { Cookie: "theme=dark" } });
     expect(dark.status).toBe(200);
     expect(await dark.text()).toContain('<html data-theme="dark" lang="en">');
+
+    const compact = await app.request("/", { headers: { Cookie: "hide_tutorial=1" } });
+    expect(compact.status).toBe(200);
+    const compactHtml = await compact.text();
+    expect(compactHtml).toContain('<html data-hide-tutorial="1" lang="en">');
+    expect(compactHtml).toContain("data-tutorial-toggle");
   });
 
   test("GET /healthz runs SELECT 1 and returns { ok: true }", async () => {

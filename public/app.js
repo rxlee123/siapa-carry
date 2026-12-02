@@ -855,6 +855,35 @@
     });
   }
 
+  function setupSettingsMenu(menu) {
+    const root = document.documentElement;
+    const toggles = Array.from(document.querySelectorAll("[data-tutorial-toggle]"));
+    const isHidden = () => root.dataset.hideTutorial === "1";
+    const sync = () => {
+      const hidden = isHidden();
+      toggles.forEach((toggle) => toggle.setAttribute("aria-checked", String(hidden)));
+    };
+    sync();
+    toggles.forEach((toggle) => {
+      toggle.addEventListener("click", () => {
+        const next = !isHidden();
+        if (next) root.dataset.hideTutorial = "1";
+        else delete root.dataset.hideTutorial;
+        document.cookie = `hide_tutorial=${next ? "1" : "0"};path=/;max-age=31536000;samesite=lax`;
+        sync();
+      });
+    });
+    document.addEventListener("click", (event) => {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && menu.open) {
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }
+    });
+  }
+
   function setupLanguageSwitch(langSwitch) {
     const current = langSwitch.dataset.currentLang;
     langSwitch.querySelectorAll("[data-lang]").forEach((option) => {
@@ -889,6 +918,8 @@
     formatLocalTimes();
     const themeToggle = document.querySelector("[data-theme-toggle]");
     if (themeToggle) setupThemeToggle(themeToggle);
+    const settingsMenu = document.querySelector("[data-settings-menu]");
+    if (settingsMenu) setupSettingsMenu(settingsMenu);
     const langSwitch = document.querySelector("[data-language-switch]");
     if (langSwitch) setupLanguageSwitch(langSwitch);
     const sampleStart = document.querySelector("[data-sample-start]");
