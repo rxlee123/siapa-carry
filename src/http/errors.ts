@@ -2,7 +2,6 @@ import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { routePath } from "hono/route";
 import { translator } from "../i18n.ts";
-import { applySecurityHeaders } from "./security.ts";
 import type { AppEnv } from "../types.ts";
 
 /**
@@ -41,24 +40,22 @@ export type ErrorPageRenderer = (c: Context<AppEnv>, status: number, message: st
 export function errorHandler(renderPage: ErrorPageRenderer): ErrorHandler<AppEnv> {
   return async (err, c) => {
     const t = c.get("t") ?? translator("en");
-    let status = 500;
+    const status = err instanceof ApiError || err instanceof HTTPException ? err.status : 500;
     let code = "internal";
     let message: string;
 
-    if (err instanceof ApiError) {
-      status = err.status;
+    if (status === 500 || (status >= 500 && !(err instanceof ApiError))) {
+      // Even an error's name can contain untrusted data. Never log the exception itself.
+      console.error(`[error] ${c.req.method} ${safePath(c)}: Request failed`);
+      message = t("error.internal");
+    } else if (err instanceof ApiError) {
       code = err.code;
       message = t(err.messageKey, err.vars);
-    } else if (err instanceof HTTPException) {
-      status = err.status;
+    } else {
       code = status === 413 ? "payload_too_large" : status === 404 ? "not_found" : "bad_request";
       message = t(`error.${code}`);
-    } else {
-      console.error(`[error] ${c.req.method} ${safePath(c)}:`, err);
-      message = t("error.internal");
     }
 
-    applySecurityHeaders(c);
     if (wantsJson(c)) return c.json({ error: { code, message } }, status as 400);
     return renderPage(c, status, message);
   };
@@ -68,7 +65,6 @@ export function notFoundHandler(renderPage: ErrorPageRenderer): NotFoundHandler<
   return (c) => {
     const t = c.get("t") ?? translator("en");
     const message = t("error.not_found");
-    applySecurityHeaders(c);
     if (wantsJson(c)) return c.json({ error: { code: "not_found", message } }, 404);
     return renderPage(c, 404, message);
   };

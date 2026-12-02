@@ -35,13 +35,13 @@ async function readDocx(buffer: Buffer): Promise<string> {
 
 export function createBriefRoutes() {
   const routes = new Hono<AppEnv>();
-  const limitUploads = rateLimit({ name: "brief-uploads", limit: 30, windowMs: 60 * 60_000 });
-  routes.post("/api/briefs/extract", async (c, next) => {
+  const limitUploads = rateLimit({ name: "brief-uploads", limit: 10, windowMs: 60 * 60_000 });
+  routes.post("/api/briefs/extract", limitUploads, async (c, next) => {
     requireAccount(c);
     const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
     if (type !== "multipart/form-data") throw new ApiError(415, "bad_content_type", "error.bad_content_type");
     await next();
-  }, limitUploads, bodyLimit({ maxSize: MAX_REQUEST_BYTES }), async (c) => {
+  }, bodyLimit({ maxSize: MAX_REQUEST_BYTES }), async (c) => {
     let form: FormData;
     try {
       form = await c.req.formData();

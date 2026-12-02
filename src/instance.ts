@@ -13,6 +13,12 @@ export type InstanceSettings = {
   frameAncestors: string | null;
   /** This Instance's public repo, linked from the footer. */
   sourceUrl: string;
+  /** The Team's public email for privacy and data deletion questions. */
+  contactEmail: string;
+  /** AI provider disclosed on /privacy. Set this to the provider used by this Instance. */
+  aiProviderName: string;
+  /** Provider region disclosed on /privacy, or null if no region is specified. */
+  aiProviderRegion: string | null;
 };
 
 export const instance: InstanceSettings = {
@@ -20,4 +26,7 @@ export const instance: InstanceSettings = {
   defaultLocale: "auto",
   frameAncestors: "'none'",
   sourceUrl: "https://github.com/rxlee123/siapa-carry",
+  contactEmail: "hello@siapacarry.rxlee.com",
+  aiProviderName: "ILMU",
+  aiProviderRegion: "Malaysia",
 };

@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { sessionMiddleware } from "./auth/session.ts";
 import { errorHandler, notFoundHandler } from "./http/errors.ts";
+import { rateLimit } from "./http/rate-limit.ts";
 import { requestGuard, requestLogger, securityHeaders } from "./http/security.ts";
 import { i18nMiddleware } from "./i18n.ts";
 import { renderErrorPage } from "./pages/error.tsx";
@@ -13,12 +14,14 @@ import { groupRoutes } from "./routes/groups.tsx";
 import { healthzRoute } from "./routes/healthz.ts";
 import { landingRoute } from "./routes/landing.tsx";
 import { meRoute } from "./routes/me.tsx";
+import { privacyRoute } from "./routes/privacy.tsx";
 import { splitRoutes } from "./routes/split.ts";
 import { taskRoutes } from "./routes/tasks.ts";
 import type { AppEnv, Deps } from "./types.ts";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
 const ASSETS_DIR = join(import.meta.dir, "..", "assets");
+const MUTATING_API_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
 export function createApp(deps: Deps): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
@@ -30,6 +33,11 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.use("*", requestLogger());
   app.use("*", securityHeaders());
   app.use("*", i18nMiddleware());
+  const limitMutations = rateLimit({ name: "api-mutations", limit: 120, windowMs: 60_000 });
+  app.use("/api/*", async (c, next) => {
+    if (c.req.path.startsWith("/api/") && MUTATING_API_METHODS.has(c.req.method)) return limitMutations(c, next);
+    await next();
+  });
   app.use("*", requestGuard());
   app.use("*", sessionMiddleware());
 
@@ -41,6 +49,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route("/", landingRoute);
   app.route("/", createAuthRoutes());
   app.route("/", meRoute);
+  app.route("/", privacyRoute);
   app.route("/", createBriefRoutes());
   app.route("/", groupRoutes);
   app.route("/", splitRoutes);

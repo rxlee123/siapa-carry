@@ -462,7 +462,7 @@ describe("provider sign-in", () => {
     const testApp = setup(oauthEnv);
     const { db, deps } = testApp;
     const now = deps.now().getTime() / 1000;
-    const valid = { aud: GOOGLE_ID, exp: now + 60, sub: "subject" };
+    const valid = { aud: GOOGLE_ID, sub: "subject" };
     let reply = () => Response.json({ error: "invalid_grant" }, { status: 400 });
     mockTokenEndpoint(() => reply());
     expectFailedSignIn(await completeOAuth(testApp, "google", await startOAuth(testApp)), "/g/abc");
@@ -472,7 +472,8 @@ describe("provider sign-in", () => {
       { exp: undefined }, { exp: now }, { exp: now - 1 }, { exp: String(now + 60) },
       { sub: undefined }, { sub: "" }, { sub: "  " }, { sub: 42 },
     ]) {
-      reply = () => tokenResponse({ ...valid, ...invalid });
+      testApp.advanceMs(60_000);
+      reply = () => tokenResponse({ ...valid, exp: deps.now().getTime() / 1000 + 60, ...invalid });
       expectFailedSignIn(await completeOAuth(testApp, "google", await startOAuth(testApp)), "/g/abc");
     }
     reply = () => Response.json({ id_token: "malformed" });
@@ -484,7 +485,7 @@ describe("provider sign-in", () => {
   test("rate-limits both OAuth callbacks per IP", async () => {
     const { app } = setup({ ...oauthEnv, TRUST_PROXY: "1" });
     const client = { headers: { "X-Forwarded-For": "192.0.2.1" } };
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 20; i++) {
       const provider = i % 2 ? "google" : "microsoft";
       expect((await app.request("/auth/" + provider + "/callback", client)).status).toBe(303);
     }

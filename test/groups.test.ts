@@ -135,7 +135,7 @@ describe("Brief uploads", () => {
   test("limits uploads by IP", async () => {
     const cookie = await devLogin(testApp);
     const noPdf = new Blob(["Not a PDF"]);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 10; i++) {
       expect((await upload(noPdf, "brief.pdf", cookie)).status).toBe(400);
     }
     await expectError(await upload(noPdf, "brief.pdf", cookie), 429, "rate_limited");

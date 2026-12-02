@@ -2,6 +2,7 @@ import { createAiClient } from "./ai/index.ts";
 import { createApp } from "./app.ts";
 import { ConfigError, loadConfig } from "./config.ts";
 import { openDatabase } from "./db/index.ts";
+import { startRetentionSchedule } from "./retention.ts";
 import type { Deps } from "./types.ts";
 
 function main(): void {
@@ -25,6 +26,7 @@ function main(): void {
     now: () => new Date(),
   };
 
+  startRetentionSchedule(db, deps.now);
   const app = createApp(deps);
   const server = Bun.serve({
     hostname: config.host,
