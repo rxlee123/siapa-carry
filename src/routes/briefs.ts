@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import JSZip from "jszip";
 import mammoth from "mammoth";
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getDocumentProxy, getResolvedPDFJS } from "unpdf";
 import type { ImageMime } from "../ai/index.ts";
 import { requireAccount } from "../auth/session.ts";
 import { detectPhoto, photoDimensions } from "../briefs/photo.ts";
@@ -22,11 +22,27 @@ const PDF_HEADER = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const ZIP_HEADER = [0x50, 0x4b, 0x03, 0x04];
 const unsupportedFile = () => new ApiError(400, "unsupported_file_type", "error.unsupported_file_type");
 
-async function readPdf(bytes: Uint8Array): Promise<string> {
-  // PDF.js can transfer ownership of its input. Keep the original for scanned PDFs.
+async function readPdf(bytes: Uint8Array): Promise<{ text: string; hasImages: boolean }> {
+  // PDF.js can transfer ownership of its input. Keep the original for vision reads.
   const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0, stopAtErrors: true });
   try {
-    return (await extractText(pdf, { mergePages: true })).text;
+    const [{ text }, { OPS }] = await Promise.all([extractText(pdf, { mergePages: true }), getResolvedPDFJS()]);
+    const imageOps = new Set<number>([
+      OPS.paintImageXObject,
+      OPS.paintInlineImageXObject,
+      OPS.paintImageMaskXObject,
+      OPS.paintImageXObjectRepeat,
+    ]);
+    let hasImages = false;
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const ops = await page.getOperatorList();
+      if (ops.fnArray.some((fn: number) => imageOps.has(fn))) {
+        hasImages = true;
+        break;
+      }
+    }
+    return { text, hasImages };
   } finally {
     await pdf.loadingTask.destroy();
   }
@@ -72,6 +88,7 @@ export function createBriefRoutes() {
     const { ai, db, now } = c.var.deps;
     const imageBriefs = instance.imageBriefs && ai.available;
     let text = "";
+    let pdfHasImages = false;
     if (photo) {
       const dimensions = photoDimensions(buffer, photo);
       if (!dimensions) throw new ApiError(400, "invalid_image", "error.invalid_image");
@@ -80,7 +97,13 @@ export function createBriefRoutes() {
       }
     } else if (pdf || docx) {
       try {
-        text = normalizeText(pdf ? await readPdf(buffer) : await readDocx(buffer));
+        if (pdf) {
+          const parsed = await readPdf(buffer);
+          text = normalizeText(parsed.text);
+          pdfHasImages = parsed.hasImages;
+        } else {
+          text = normalizeText(await readDocx(buffer));
+        }
       } catch {
         // Parser failures can carry content from the upload. Do not log them.
         throw unsupportedFile();
@@ -90,7 +113,8 @@ export function createBriefRoutes() {
       throw unsupportedFile();
     }
 
-    const mime: ImageMime | undefined = photo ?? (pdf && !text ? "application/pdf" : undefined);
+    const mime: ImageMime | undefined = photo
+      ?? (pdf && (!text || (pdfHasImages && imageBriefs)) ? "application/pdf" : undefined);
     if (mime) {
       if (!imageBriefs) throw new ApiError(503, "ai_unavailable", "brief.images_off");
       const { id: accountId } = requireAccount(c);

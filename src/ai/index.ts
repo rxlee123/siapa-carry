@@ -8,7 +8,7 @@
  *   1. `AI_FAKE=1`: canned Tasks, for tests and local work. No network.
  *   2. `AI_BASE_URL` + `AI_API_KEY`: any Anthropic-compatible Messages API.
  *      ILMU: AI_BASE_URL=https://api.ilmu.ai/anthropic, AI_MODEL=ilmu-v3.1
- *      (or ilmu-glm-5.3-flash), AI_VISION_MODEL=ilmu-vision-v1.3.
+ *      (or ilmu-glm-5.3-flash), AI_VISION_MODEL=ilmu-glm-5.3-flash.
  *   3. `SANTAI_AI_BASE_URL` + `SANTAI_AI_TOKEN`: Santai's AI broker, set by
  *      Santai on the Santai Instance. Same Messages format; it ignores the model.
  *   4. None of these: `available` is false and every call throws `unavailable`.
@@ -91,7 +91,7 @@ export function createAiClient(env: Record<string, string | undefined>): AiClien
       baseUrl: env.AI_BASE_URL,
       apiKey: env.AI_API_KEY,
       model: env.AI_MODEL || "ilmu-v3.1",
-      visionModel: env.AI_VISION_MODEL || "ilmu-vision-v1.3",
+      visionModel: env.AI_VISION_MODEL || "ilmu-glm-5.3-flash",
     });
   }
   if (env.SANTAI_AI_BASE_URL && env.SANTAI_AI_TOKEN) {

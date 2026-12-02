@@ -200,6 +200,58 @@ test("with no AI configured, only text PDFs and Word files are offered", async (
   await expectImageBriefsOff();
 });
 
+function pdfWithTextAndImage(label: string): Buffer<ArrayBuffer> {
+  const objects = [
+    "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj",
+    "2 0 obj<</Type/Pages/Count 1/Kids[3 0 R]>>endobj",
+    "3 0 obj<</Type/Page/MediaBox[0 0 200 100]/Parent 2 0 R/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>/XObject<</Im0 6 0 R>>>>>>endobj",
+    (() => {
+      const stream = `BT /F1 14 Tf 10 80 Td (${label}) Tj ET\nq 10 0 0 10 10 20 cm /Im0 Do Q`;
+      return `4 0 obj<</Length ${stream.length}>>stream\n${stream}\nendstream\nendobj`;
+    })(),
+    "5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj",
+    "6 0 obj<</Type/XObject/Subtype/Image/Width 1/Height 1/ColorSpace/DeviceRGB/BitsPerComponent 8/Length 3>>stream\n\xff\x00\x00\nendstream\nendobj",
+  ];
+  let out = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  for (const obj of objects) {
+    offsets.push(Buffer.byteLength(out, "latin1"));
+    out += obj + "\n";
+  }
+  const xref = Buffer.byteLength(out, "latin1");
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) out += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  out += `trailer<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
+  return Buffer.from(out, "latin1");
+}
+
+test("a PDF with both text and embedded images uses vision when enabled, and falls back to text when vision is off", async () => {
+  const readImage = mock(async () => "Campus garden plan\nDiagram: 3 raised beds beside the south fence.");
+  testApp.deps.ai = { ...testApp.deps.ai, readImage };
+  const cookie = await devLogin(testApp);
+  const mixedPdf = pdfWithTextAndImage("Campus garden plan");
+
+  const withVision = await upload(cookie, mixedPdf, "diagram-brief.pdf");
+  expect(withVision.status).toBe(200);
+  expect(await withVision.json()).toEqual({
+    text: "Campus garden plan\nDiagram: 3 raised beds beside the south fence.",
+    truncated: false,
+  });
+  expect(readImage).toHaveBeenCalledTimes(1);
+  expect(readImage).toHaveBeenCalledWith(mixedPdf, "application/pdf", expect.any(AbortSignal));
+
+  const previous = instance.imageBriefs;
+  instance.imageBriefs = false;
+  try {
+    const withoutVision = await upload(cookie, mixedPdf, "diagram-brief.pdf");
+    expect(withoutVision.status).toBe(200);
+    expect(await withoutVision.json()).toEqual({ text: "Campus garden plan", truncated: false });
+    expect(readImage).toHaveBeenCalledTimes(1);
+  } finally {
+    instance.imageBriefs = previous;
+  }
+});
+
 test("the Instance can turn off photo and scanned Briefs while drafting stays available", async () => {
   const previous = instance.imageBriefs;
   instance.imageBriefs = false;
