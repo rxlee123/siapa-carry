@@ -204,8 +204,8 @@ test("group state and HTML show an accessible Effort breakdown and permitted Tas
   const html = await response.text();
   for (const text of [
     '<svg viewBox="0 0 100 20" preserveAspectRatio="none"', '<rect', 'effort-done', 'effort-claimed', 'effort-open',
-    'Wei Jie: Done, 5 Effort points', '5 done · 3 claimed · 8 total points', 'Unclaimed Effort',
-    '2 open · 8 proposed · 10 total points', 'Total: 18 Effort points', 'Held by Wei Jie', 'Inspect the pipes',
+    'Wei Jie: Done, 5 Effort points', '5 done · 3 claimed · 8 proposed · 8 committed points', 'Unclaimed Effort',
+    '2 open points', 'Total: 18 Effort points', 'Held by Wei Jie', 'Inspect the pipes',
   ]) expect(html).toContain(text);
   expect(html).not.toMatch(/<script(?! src=)|\s(?:style|on\w+)=/i);
   expect(html).not.toContain('data-task-action=');

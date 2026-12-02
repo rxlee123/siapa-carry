@@ -3,7 +3,7 @@ import { TASK_EFFORT_VALUES, TASK_STATUSES, type MemberTaskAction } from "../gro
 import type { Translate } from "../types.ts";
 
 type Task = GroupState["tasks"][number];
-type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members"> & { t: Translate };
+type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members" | "splitSummary"> & { t: Translate };
 
 const actionLabel = (t: Translate, action: MemberTaskAction) => t(`task.${action === "finish" ? "done" : action}`);
 
@@ -14,11 +14,21 @@ export function EffortBar({ effort, t }: { effort: GroupState["effort"]; t: Tran
       <p class="muted" data-effort-total>{effort.totalLabel}</p>
       <svg viewBox="0 0 100 20" preserveAspectRatio="none" class="effort-bar" role="img"
         aria-labelledby="effort-heading" aria-describedby="effort-legend" data-effort-bar hidden={effort.totalEffort === 0}>
-        {effort.segments.map((segment) => (
-          <rect class={segment.className} x={segment.x} y={0} width={segment.width} height={20}>
-            <title>{segment.label}</title>
-          </rect>
-        ))}
+        <defs>
+          <pattern id="effort-proposed-hatch" width={2} height={6} patternUnits="userSpaceOnUse">
+            <path class="effort-hatch-line" d="M -1 3 L 1 -3 M 0 6 L 2 0 M 1 9 L 3 3" />
+          </pattern>
+        </defs>
+        <g data-effort-segments>
+          {effort.segments.map((segment) => (
+            <>
+              <rect class={segment.className} x={segment.x} y={0} width={segment.width} height={20}>
+                <title>{segment.label}</title>
+              </rect>
+              {segment.hatched && <rect class="effort-hatch-overlay" x={segment.x} y={0} width={segment.width} height={20} aria-hidden="true" />}
+            </>
+          ))}
+        </g>
       </svg>
       <ul id="effort-legend" class="group-list effort-legend" data-effort-legend data-unclaimed={t("effort.unclaimed")}>
         {effort.members.map((member) => (
@@ -117,7 +127,7 @@ function TaskEditor({ mode, t, members }: { mode: "create" | "edit" | "assign"; 
   );
 }
 
-export function GroupTasks({ tasks, viewer, members, t }: TasksProps) {
+export function GroupTasks({ tasks, viewer, members, splitSummary, t }: TasksProps) {
   return (
     <section class="card" data-task-section data-claim={t("task.claim")} data-release={t("task.release")}
       data-accept={t("task.accept")} data-decline={t("task.decline")} data-finish={t("task.done")} data-reopen={t("task.reopen")}
@@ -126,8 +136,14 @@ export function GroupTasks({ tasks, viewer, members, t }: TasksProps) {
       data-evidence={t("task.evidence_optional")} data-undo={t("task.undo")} data-released={t("task.released")} data-reopened={t("task.reopened")}
       data-discard={t("task.discard_edits")}>
       <h2>{t("group.tasks")}</h2>
+      <div role="status">
+        <p class="split-summary" data-split-summary hidden={!splitSummary}>{splitSummary}</p>
+      </div>
       {viewer.isLeader && <>
-        <TaskButton action="create" label={t("task.add")} />
+        <div class="actions">
+          <TaskButton action="create" label={t("task.add")} />
+          <button type="button" class="button button-primary" data-group-split disabled>{t("split.suggest")}</button>
+        </div>
         <TaskEditor mode="create" t={t} members={members} />
         <TaskEditor mode="edit" t={t} members={members} />
         <TaskEditor mode="assign" t={t} members={members} />

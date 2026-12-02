@@ -218,15 +218,22 @@
     const svg = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag);
     page.querySelector("[data-effort-total]").textContent = effort.totalLabel;
     bar.toggleAttribute("hidden", effort.totalEffort === 0);
-    bar.replaceChildren(...effort.segments.map((segment) => {
+    const makeRect = (segment, className) => {
       const rect = svg("rect");
-      for (const [name, value] of Object.entries({ class: segment.className, x: segment.x, y: 0, width: segment.width, height: 20 })) {
+      for (const [name, value] of Object.entries({ class: className, x: segment.x, y: 0, width: segment.width, height: 20 })) {
         rect.setAttribute(name, value);
       }
+      return rect;
+    };
+    bar.querySelector("[data-effort-segments]").replaceChildren(...effort.segments.flatMap((segment) => {
+      const rect = makeRect(segment, segment.className);
       const title = svg("title");
       title.textContent = segment.label;
       rect.append(title);
-      return rect;
+      if (!segment.hatched) return [rect];
+      const hatch = makeRect(segment, "effort-hatch-overlay");
+      hatch.setAttribute("aria-hidden", "true");
+      return [rect, hatch];
     }));
     const entry = (name, label, color) => {
       const item = element("li");
@@ -506,6 +513,11 @@
         });
         update("tasks", state.tasks, () => renderTasks(taskSection, state.tasks, viewer.isLeader));
         update("effort", state.effort, () => renderEffort(page, state.effort));
+        update("splitSummary", state.splitSummary, () => {
+          const summary = taskSection.querySelector("[data-split-summary]");
+          summary.hidden = !state.splitSummary;
+          summary.textContent = state.splitSummary ?? "";
+        });
         update("events", state.events, () => renderEvents(page, state.events));
       } catch (error) {
         if (id === refreshId && !mutating && error.status === 404) window.location.reload();
@@ -530,6 +542,11 @@
     }
 
     const taskControls = setupTaskControls(taskSection, path, mutate);
+    const splitButton = taskSection.querySelector("[data-group-split]");
+    if (splitButton) {
+      const feedback = taskSection.querySelector("[data-task-feedback]");
+      splitButton.addEventListener("click", () => void mutate(splitButton, feedback, () => api("POST", path + "/split")));
+    }
     page.querySelectorAll("[data-remove-member]").forEach((button) => { button.disabled = false; });
     members.addEventListener("click", (event) => {
       const button = event.target.closest("[data-remove-member]");

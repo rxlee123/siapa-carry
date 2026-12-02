@@ -467,7 +467,6 @@ a:hover {
 .effort-color-10 { --effort-color: #527539; }
 .effort-color-11 { --effort-color: #374161; }
 .effort-open     { --effort-color: #a0aab7; }
-.effort-proposed { --effort-color: #6b778a; }
 
 .effort-bar {
   display: block;
@@ -487,6 +486,17 @@ a:hover {
 
 .effort-bar .effort-claimed {
   fill-opacity: 0.55;
+}
+
+.effort-bar .effort-hatch-overlay {
+  fill: url(#effort-proposed-hatch);
+  stroke: none;
+  pointer-events: none;
+}
+
+.effort-hatch-line {
+  stroke: var(--surface);
+  stroke-width: 0.65;
 }
 
 .effort-legend li {
@@ -510,6 +520,15 @@ a:hover {
   height: 12px;
   border-radius: 3px;
   background: var(--effort-color);
+}
+
+.split-summary {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  font-weight: 600;
 }
 
 .task-list {
@@ -542,6 +561,7 @@ a:hover {
   border: 1px solid var(--border);
 }
 
+.task-status-proposed,
 .task-status-claimed,
 .task-status-done {
   background: var(--accent-soft);

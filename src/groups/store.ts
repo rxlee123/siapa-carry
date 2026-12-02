@@ -24,7 +24,7 @@ type EventRow = {
   detail: string;
   createdAt: string;
 };
-type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed";
+type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed" | "split";
 
 export function groupNotFound(): ApiError {
   return new ApiError(404, "not_found", "error.not_found");
@@ -59,6 +59,7 @@ const eventKeys = new Map<string, string>([
   ["member_joined", "event.member_joined"],
   ["group_updated", "event.group_updated"],
   ["member_removed", "event.member_removed"],
+  ["split", "event.split"],
 ]);
 
 export type GroupState = ReturnType<typeof readGroupState>;
@@ -80,14 +81,22 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
     const byId = new Map(members.map((member) => [member.id, member.displayName]));
     const holderLabel = (id: number | null) => id === null ? t("task.no_holder") :
       t("task.holder", { member: byId.get(id) ?? t("group.former_member") });
-    const tasks = listTasks(db, id).map((task) => ({
-      ...task,
-      actions: availableTaskActions(task, member?.id ?? null),
-      effortLabel: t("task.effort_points", { points: task.effort }),
-      statusLabel: t(`task.${task.status}`),
-      holderLabel: holderLabel(task.holderMemberId),
-    }));
+    const tasks = listTasks(db, id).map((task) => {
+      const actions = availableTaskActions(task, member?.id ?? null);
+      return {
+        ...task,
+        actions,
+        effortLabel: t("task.effort_points", { points: task.effort }),
+        statusLabel: t(actions.includes("accept") ? "task.proposed_to_you" : `task.${task.status}`),
+        holderLabel: holderLabel(task.holderMemberId),
+      };
+    });
     const effort = summarizeEffort(tasks, members, t);
+    const splitSummary = effort.proposedEffort > 0 ? t("split.projected_totals", {
+      totals: effort.members.map((member) => t("split.member_total", {
+        member: member.displayName, points: member.totalEffort + member.proposedEffort,
+      })).join(" · "),
+    }) : null;
     const events = db.query<EventRow, { id: string }>(
       `SELECT e.id, e.kind, e.member_id AS memberId, e.task_id AS taskId, e.created_at AS createdAt, e.detail,
               COALESCE(a.display_name, m.sample_name) AS displayName
@@ -108,6 +117,6 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
       isLeader: member?.role === "leader",
       memberId: member?.id ?? null,
     };
-    return { group, members, tasks, effort, events, viewer };
+    return { group, members, tasks, effort, splitSummary, events, viewer };
   })();
 }
