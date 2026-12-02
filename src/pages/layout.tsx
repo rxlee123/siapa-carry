@@ -33,7 +33,7 @@ export function Layout({ locale, t, account, title, children }: LayoutProps) {
             </a>
             <nav class="header-nav" aria-label={instance.name}>
               {account ? (
-                <a class="nav-link" href="/me">
+                <a class="nav-link" href="/me" data-account-name>
                   {account.displayName}
                 </a>
               ) : (

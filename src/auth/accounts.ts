@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import { ApiError } from "../http/errors.ts";
-import type { Deps } from "../types.ts";
+import { translator } from "../i18n.ts";
+import type { Deps, Translate } from "../types.ts";
 
 export type Provider = "google" | "microsoft" | "dev";
 
@@ -20,25 +21,29 @@ const toAccount = (row: AccountRow): Account => ({
   createdAt: row.created_at,
 });
 
-// Letters, marks, numbers, spaces and common name punctuation. No control or format characters.
+// Reject control and format characters, including line and paragraph separators.
 const CONTROL = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+const EMAIL_LIKE = /[^\s@]+@[^\s@]+/u;
 
 /** Returns the cleaned display name (1–40 characters), or null when it isn't valid. */
 export function normalizeDisplayName(input: unknown): string | null {
-  if (typeof input !== "string") return null;
+  if (typeof input !== "string" || CONTROL.test(input)) return null;
   const name = input.normalize("NFC").replace(/\s+/g, " ").trim();
-  if (name.length < 1 || [...name].length > 40 || CONTROL.test(name)) return null;
+  if (name.length < 1 || [...name].length > 40 || EMAIL_LIKE.test(name)) return null;
   return name;
 }
 
 /** The default display name from a provider profile: the first word of given_name, else of name. */
-export function defaultDisplayName(profile: { given_name?: unknown; name?: unknown }): string {
+export function defaultDisplayName(
+  profile: { given_name?: unknown; name?: unknown },
+  t: Translate = translator("en"),
+): string {
   for (const value of [profile.given_name, profile.name]) {
     if (typeof value !== "string") continue;
     const first = normalizeDisplayName(value.trim().split(/\s+/)[0] ?? "");
     if (first) return first;
   }
-  return "Student";
+  return t("account.student");
 }
 
 /**

@@ -2,6 +2,7 @@ import type { Database } from "bun:sqlite";
 import type { Hono } from "hono";
 import { createAiClient, type AiClient } from "../src/ai/index.ts";
 import { createApp } from "../src/app.ts";
+import { sessionCookieName } from "../src/auth/session.ts";
 import { loadConfig } from "../src/config.ts";
 import { openDatabase } from "../src/db/index.ts";
 import type { AppEnv, Deps } from "../src/types.ts";
@@ -60,4 +61,18 @@ export function createTestApp(options: TestAppOptions = {}): TestApp {
       db.close();
     },
   };
+}
+
+/** Signs in with a test display name and returns the value for a Cookie request header. */
+export async function devLogin(testApp: TestApp, displayName = "Test Member"): Promise<string> {
+  const { app, deps } = testApp;
+  const res = await app.request("/auth/dev", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: deps.config.publicOrigin },
+    body: JSON.stringify({ displayName }),
+  });
+  const prefix = sessionCookieName(deps) + "=";
+  const cookie = res.headers.getSetCookie().find((value) => value.startsWith(prefix));
+  if (res.status !== 303 || !cookie) throw new Error("Dev sign-in failed with status " + res.status);
+  return cookie.split(";", 1)[0]!;
 }

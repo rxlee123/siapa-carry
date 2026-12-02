@@ -102,6 +102,7 @@ a:hover {
   font-weight: 500;
   color: var(--text);
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .nav-link:hover {
@@ -305,6 +306,41 @@ a:hover {
   border-color: #fecaca;
   background: var(--danger-soft);
   color: var(--danger);
+}
+
+.account-page {
+  max-width: 520px;
+  margin-inline: auto;
+  display: grid;
+  gap: 16px;
+}
+
+.account-page h1,
+.account-page h2,
+.account-page .alert {
+  margin: 0;
+}
+
+.account-page h2 {
+  font-size: 1.125rem;
+}
+
+.account-page .card > .muted {
+  margin-block: 8px 12px;
+}
+
+.account-actions {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.form-feedback {
+  margin: 8px 0 0;
+}
+
+.form-feedback:empty {
+  margin: 0;
 }
 
 @media (min-width: 640px) {

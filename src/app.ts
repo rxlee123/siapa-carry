@@ -6,8 +6,10 @@ import { errorHandler, notFoundHandler } from "./http/errors.ts";
 import { requestGuard, requestLogger, securityHeaders } from "./http/security.ts";
 import { i18nMiddleware } from "./i18n.ts";
 import { renderErrorPage } from "./pages/error.tsx";
+import { createAuthRoutes } from "./routes/auth.tsx";
 import { healthzRoute } from "./routes/healthz.ts";
 import { landingRoute } from "./routes/landing.tsx";
+import { meRoute } from "./routes/me.tsx";
 import type { AppEnv, Deps } from "./types.ts";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
@@ -32,6 +34,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
 
   app.route("/", healthzRoute);
   app.route("/", landingRoute);
+  app.route("/", createAuthRoutes());
+  app.route("/", meRoute);
 
   app.onError(errorHandler(renderErrorPage));
   app.notFound(notFoundHandler(renderErrorPage));

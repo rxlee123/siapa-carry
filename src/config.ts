@@ -1,3 +1,5 @@
+type OAuthCredentials = { clientId: string; clientSecret: string };
+
 /**
  * Configuration read from the environment. See `.env.example` for every variable.
  *
@@ -17,6 +19,9 @@ export type Config = {
   databaseUrl: string;
   /** Signs short-lived cookies. Random per process outside production when unset. */
   cookieSecret: string;
+  /** A provider is available only when both credentials are set. */
+  google?: OAuthCredentials;
+  microsoft?: OAuthCredentials;
   /** `DEV_LOGIN=1`: offer "Sign in as test user". Never allowed in production. */
   devLogin: boolean;
   /** `TRUST_PROXY=1`: read the client IP from X-Forwarded-For (behind Caddy or Santai). */
@@ -72,9 +77,17 @@ export function loadConfig(env: Env): Config {
     port,
     databaseUrl: env.DATABASE_URL || "./data/app.db",
     cookieSecret,
+    google: oauthCredentials(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
+    microsoft: oauthCredentials(env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET),
     devLogin,
     trustProxy: env.TRUST_PROXY === "1",
   };
+}
+
+function oauthCredentials(id: string | undefined, secret: string | undefined): OAuthCredentials | undefined {
+  const clientId = id?.trim();
+  const clientSecret = secret?.trim();
+  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
 }
 
 function parseNodeEnv(value: string | undefined): Config["nodeEnv"] {
