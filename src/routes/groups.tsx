@@ -2,12 +2,13 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { readGroupAccess } from "../auth/group-access.ts";
 import { redirectToLogin, requireAccount } from "../auth/session.ts";
-import { getGroup, groupNotFound, isSampleGroup, logGroupEvent, readGroupState } from "../groups/store.ts";
+import { getGroup, groupNotFound, isSampleGroup, listAccountGroups, logGroupEvent, readGroupState } from "../groups/store.ts";
 import { returnMemberTasksToOpen } from "../groups/tasks.ts";
 import { ApiError } from "../http/errors.ts";
 import { intParam, readJson, requireJson } from "../http/validate.ts";
 import { randomToken } from "../ids.ts";
 import { GroupPage, NewGroupPage } from "../pages/groups.tsx";
+import { MyGroupsPage } from "../pages/my-groups.tsx";
 import type { AppEnv } from "../types.ts";
 import { MAX_BRIEF_LENGTH } from "./briefs.ts";
 
@@ -22,6 +23,13 @@ const updateGroupSchema = fields.partial().refine((fields) => Object.keys(fields
 const confirmationSchema = z.object({ confirmTitle: z.unknown().optional() });
 
 export const groupRoutes = new Hono<AppEnv>();
+
+groupRoutes.get("/groups", (c) => {
+  const { account, deps, locale, t } = c.var;
+  if (!account) return redirectToLogin(c);
+  const groups = listAccountGroups(deps.db, account.id);
+  return c.html(<MyGroupsPage account={account} locale={locale} t={t} groups={groups} />);
+});
 
 groupRoutes.get("/new", (c) => {
   const { account, deps, locale, t } = c.var;

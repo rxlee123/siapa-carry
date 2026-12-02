@@ -14,7 +14,7 @@ export const meRoute = new Hono<AppEnv>();
 meRoute.get("/me", (c) => {
   const account = c.get("account");
   if (!account) return redirectToLogin(c);
-  const groups = listAccountGroups(c.get("deps").db, account.id);
+  const groups = listAccountGroups(c.get("deps").db, account.id, 2);
   return c.html(<MePage locale={c.get("locale")} t={c.get("t")} account={account} groups={groups} />);
 });
 

@@ -55,7 +55,7 @@ export function Layout({ locale, t, account, hideAccountNav, title, moduleScript
               {!hideAccountNav && <nav class="header-nav" aria-label={instance.name}>
                 {account ? (
                   <>
-                    <a class="nav-link" href="/#my-groups">
+                    <a class="nav-link" href="/groups">
                       {t("my_groups.heading")}
                     </a>
                     <a class="nav-link" href="/me" data-account-name>

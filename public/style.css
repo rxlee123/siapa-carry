@@ -526,6 +526,21 @@ a:hover {
 }
 
 /* My Groups */
+.my-groups-page {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.my-groups-page .my-groups-head {
+  margin-bottom: 16px;
+}
+
+.my-groups-page h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+
 .my-groups {
   margin-bottom: 24px;
 }
@@ -553,6 +568,13 @@ a:hover {
   min-height: 36px;
   padding: 6px 12px;
   font-size: 0.88rem;
+}
+
+.my-groups-more {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-soft);
+  padding-top: 12px;
 }
 
 .my-groups-empty {
@@ -596,14 +618,16 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 4px 8px;
   font-size: 0.98rem;
+  overflow-wrap: anywhere;
 }
 
 .my-group-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  column-gap: 14px;
+  row-gap: 2px;
   font-size: 0.86rem;
   color: var(--muted);
 }

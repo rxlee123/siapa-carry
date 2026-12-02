@@ -48,8 +48,8 @@ export type AccountGroupSummary = {
   totalTasks: number;
 };
 
-export function listAccountGroups(db: Database, accountId: number): AccountGroupSummary[] {
-  return db.query<AccountGroupSummary, { accountId: number }>(
+export function listAccountGroups(db: Database, accountId: number, limit = -1): AccountGroupSummary[] {
+  return db.query<AccountGroupSummary, { accountId: number; limit: number }>(
     `SELECT g.id,
             g.title,
             g.due_date AS dueDate,
@@ -60,8 +60,9 @@ export function listAccountGroups(db: Database, accountId: number): AccountGroup
      FROM members m
      JOIN groups g ON g.id = m.group_id
      WHERE m.account_id = $accountId AND m.removed_at IS NULL AND g.is_sample = 0
-     ORDER BY g.due_date ASC, m.joined_at DESC, m.id DESC`,
-  ).all({ accountId });
+     ORDER BY m.joined_at DESC, m.id DESC
+     LIMIT $limit`,
+  ).all({ accountId, limit });
 }
 
 export function getGroup(db: Database, id: string): Group {

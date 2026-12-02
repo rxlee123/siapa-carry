@@ -3,7 +3,7 @@ import type { AccountGroupSummary } from "../groups/store.ts";
 import { instance } from "../instance.ts";
 import type { Locale, Translate } from "../types.ts";
 import { Layout } from "./layout.tsx";
-import { MyGroupsSection } from "./my-groups.tsx";
+import { MyGroupsPreview } from "./my-groups.tsx";
 
 export type LandingPageProps = {
   locale: Locale;
@@ -68,7 +68,7 @@ export function LandingPage({ locale, t, account, groups = [] }: LandingPageProp
         </div>
       </section>
 
-      {account && <MyGroupsSection groups={groups} t={t} />}
+      {account && <MyGroupsPreview groups={groups} t={t} />}
 
       <ol class="steps">
         <li class="step-card">

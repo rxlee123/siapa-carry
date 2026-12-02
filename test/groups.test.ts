@@ -336,39 +336,102 @@ describe("Groups", () => {
     }
   });
 
-  test("My Groups lists created and joined Groups on / and /me, excluding removed memberships", async () => {
+  test("dashboard My Groups previews the latest membership and shows See more only for multiple Groups", async () => {
     const loggedOutHome = await get("/");
     expect(loggedOutHome.status).toBe(200);
     expect(await loggedOutHome.text()).not.toContain("data-my-groups");
 
-    const { id: firstId, leader, path: firstPath } = await createGroup();
     const member = await devLogin(testApp, "Wei Jie");
-    const memberId = await join(firstPath, member);
-
-    const secondRes = await json("POST", GROUPS, member, {
-      title: "Solar panel report",
-      dueDate: "2026-12-10",
-      brief: "Measure output.",
-    });
-    expect(secondRes.status).toBe(201);
-    const { id: secondId } = await secondRes.json() as { id: string };
-
-    for (const url of ["/", "/me"]) {
+    const { id: existingId, path: existingPath } = await createGroup();
+    const dashboards = ["/", "/me"];
+    for (const url of dashboards) {
       const html = await (await get(url, member)).text();
       expect(html).toContain("data-my-groups");
-      expect(html).toContain(`href="/g/${firstId}"`);
-      expect(html).toContain(GROUP.title);
-      expect(html).toContain(`href="/g/${secondId}"`);
-      expect(html).toContain("Solar panel report");
-      expect(html).toContain("2 Members · 0/0 Tasks done");
-      // Nearest due date appears first.
-      expect(html.indexOf("Solar panel report")).toBeLessThan(html.indexOf(GROUP.title));
+      expect(html).toContain("You haven’t created or joined a Group yet.");
+      expect(html).not.toContain("See more");
+      expect(html).toContain('<a class="nav-link" href="/groups">My Groups</a>');
     }
 
-    // Removing the Member from the first Group hides it from their My Groups list.
-    expect((await json("DELETE", `${firstPath}/members/${memberId}`, leader)).status).toBe(200);
-    const afterRemove = await (await get("/", member)).text();
-    expect(afterRemove).not.toContain(`href="/g/${firstId}"`);
-    expect(afterRemove).toContain(`href="/g/${secondId}"`);
+    const created = await json("POST", GROUPS, member, { title: "Solar panel report", dueDate: "2026-12-10" });
+    expect(created.status).toBe(201);
+    const { id: createdId } = await created.json() as { id: string };
+    for (const url of dashboards) {
+      const html = await (await get(url, member)).text();
+      expect(html).toContain(`href="/g/${createdId}"`);
+      expect(html).not.toContain("See more");
+    }
+
+    // Join at the same timestamp: the later membership ID wins, not the earlier due date.
+    await join(existingPath, member);
+    for (const url of dashboards) {
+      const html = await (await get(url, member)).text();
+      expect(html).toContain(`href="/g/${existingId}"`);
+      expect(html).not.toContain(`href="/g/${createdId}"`);
+      expect(html).toMatch(/<a\b[^>]*href="\/groups"[^>]*>See more<\/a>/);
+    }
+  });
+
+  test("/groups redirects signed-out visitors to login and has an empty state for new Members", async () => {
+    const redirect = await get("/groups");
+    expect(redirect.status).toBe(303);
+    expect(redirect.headers.get("Location")).toBe("/login?next=%2Fgroups");
+
+    const response = await get("/groups", await devLogin(testApp));
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("<h1>My Groups</h1>");
+    expect(html).toContain("You haven’t created or joined a Group yet.");
+    expect(html).toMatch(/<a\b[^>]*href="\/new"[^>]*>Start a Group<\/a>/);
+  });
+
+  test("/groups lists every active Group with its role, due date, and progress under strict CSP", async () => {
+    const { id, leader, path } = await createGroup();
+    const member = await devLogin(testApp, "Wei Jie");
+    const other = await devLogin(testApp, "Priya");
+    const removedMember = await join(path, other);
+    expect((await json("DELETE", `${path}/members/${removedMember}`, leader)).status).toBe(200);
+    const memberId = await join(path, member);
+
+    async function addGroup(title: string, cookie: string) {
+      const response = await json("POST", GROUPS, cookie, { ...GROUP, title });
+      expect(response.status).toBe(201);
+      return (await response.json() as { id: string }).id;
+    }
+    const removedId = await addGroup("Former Group", leader);
+    const removedPath = `${GROUPS}/${removedId}`;
+    const removedIdInGroup = await join(removedPath, member);
+    expect((await json("DELETE", `${removedPath}/members/${removedIdInGroup}`, leader)).status).toBe(200);
+    const createdId = await addGroup("Solar panel report", member);
+    const anotherId = await addGroup("Rainwater study", member);
+    const sampleId = await addGroup("Example assignment", member);
+    // Give the Sample Group an account membership so the Sample Group filter is exercised.
+    testApp.db.query("UPDATE groups SET is_sample = 1 WHERE id = ?").run(sampleId);
+
+    const now = testApp.deps.now().toISOString();
+    testApp.db.query(
+      `INSERT INTO tasks (group_id, position, title, effort, status, holder_member_id, done_at, created_at, updated_at)
+       VALUES (?, 0, 'Draw plan', 2, 'done', ?, ?, ?, ?), (?, 1, 'List materials', 2, 'open', NULL, NULL, ?, ?)`,
+    ).run(id, memberId, now, now, now, id, now, now);
+
+    const response = await get("/groups", member);
+    expect(response.status).toBe(200);
+    const csp = response.headers.get("Content-Security-Policy")?.split("; ");
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("style-src 'self'");
+    const html = await response.text();
+    expect(html).not.toMatch(/<style\b|<script\b(?![^>]*\bsrc=)|<script\b[^>]*>[^<]+|\s(?:on[a-z]+|style)\s*=/i);
+    expect(html).toContain("<title>My Groups · Siapa Carry?</title>");
+    expect(html).not.toContain("See more");
+    const groupRow = (groupId: string) => html.match(new RegExp(`href="/g/${groupId}"[^>]*>(.*?)</a>`))?.[1];
+    const joined = groupRow(id);
+    expect(joined).toContain(GROUP.title);
+    expect(joined).not.toContain("Group Leader");
+    expect(joined).toContain("Due date: 2026-12-20");
+    expect(joined).toContain("2 Members · 1/2 Tasks done");
+    expect(groupRow(createdId)).toContain("Solar panel report");
+    expect(groupRow(createdId)).toContain("Group Leader");
+    expect(groupRow(anotherId)).toContain("Rainwater study");
+    expect(groupRow(removedId)).toBeUndefined();
+    expect(groupRow(sampleId)).toBeUndefined();
   });
 });
