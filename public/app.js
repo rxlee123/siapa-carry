@@ -294,32 +294,65 @@
     row.dataset.effort = task.effort;
     row.dataset.status = task.status;
     row.dataset.holder = task.holderMemberId ?? "";
-    // Keep the Evidence field (and its focus/value) in place while the Task can still be finished.
-    const existingForm = row.querySelector("[data-task-form=finish]");
-    const canFinish = task.actions.includes("finish");
-    if (!canFinish) existingForm?.remove();
+    const evidenceUrl = task.evidenceUrl || "";
+    const link = task.status === "done" && evidenceUrl ? evidenceLink(evidenceUrl, labels) : null;
+    const mode = task.actions.includes("finish") ? "finish"
+      : task.status === "done" && (isLeader || task.actions.includes("reopen")) ? "evidence" : null;
+    const existingForm = row.querySelector("[data-task-form]");
+    const retained = mode && existingForm?.dataset.taskForm === mode ? existingForm : null;
+    const editor = retained?.closest("[data-task-evidence-editor]") || retained;
+    // Polling can refresh the saved value without erasing a Member's unsaved edit.
+    if (retained) {
+      const input = retained.elements.evidenceUrl;
+      const dirty = input.value !== input.defaultValue;
+      if (input.defaultValue !== evidenceUrl) {
+        input.defaultValue = evidenceUrl;
+        if (!dirty) input.value = evidenceUrl;
+      }
+    }
     for (const child of Array.from(row.children)) {
-      if (child !== existingForm) child.remove();
+      if (child !== editor) child.remove();
     }
-    row.prepend(title, ...(task.description ? [description] : []), meta, ...(actions.childElementCount ? [actions] : []));
-    if (canFinish && !existingForm) {
-      const form = element("form", "task-finish");
-      form.method = "post";
-      form.dataset.taskForm = "finish";
-      const label = element("label", "field");
-      const input = element("input");
-      input.name = "evidenceUrl";
-      input.inputMode = "url";
-      input.maxLength = 500;
-      label.append(element("span", null, labels.evidence), input);
-      const submit = element("button", "button button-primary", labels.finish);
-      submit.type = "submit";
-      const feedback = element("p", "form-feedback");
-      feedback.dataset.taskFinishFeedback = "";
-      feedback.setAttribute("role", "status");
-      form.append(label, submit, feedback);
-      row.append(form);
-    }
+    row.prepend(title, ...(task.description ? [description] : []), meta, ...(link ? [link] : []),
+      ...(actions.childElementCount ? [actions] : []));
+    if (mode && !editor) row.append(evidenceEditor(mode, evidenceUrl, labels));
+  }
+
+  function evidenceLink(url, labels) {
+    let parsed;
+    try { parsed = new URL(url); } catch { return null; }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const link = element("a", null, labels.evidenceLink);
+    link.href = parsed.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer nofollow ugc";
+    const wrapper = element("span", "evidence-link");
+    wrapper.append(link, " ", element("small", "muted", labels.evidenceSelfReported));
+    return wrapper;
+  }
+
+  function evidenceEditor(mode, url, labels) {
+    const form = element("form", "task-evidence-form");
+    form.method = "post";
+    form.dataset.taskForm = mode;
+    const label = element("label", "field");
+    const input = element("input");
+    input.name = "evidenceUrl";
+    input.inputMode = "url";
+    input.maxLength = 500;
+    input.defaultValue = url;
+    label.append(element("span", null, labels.evidenceOptional), input);
+    const submit = element("button", "button button-primary", mode === "finish" ? labels.finish : labels.saveEvidence);
+    submit.type = "submit";
+    const feedback = element("p", "form-feedback");
+    feedback.dataset.taskEvidenceFeedback = "";
+    feedback.setAttribute("role", "status");
+    form.append(label, submit, feedback);
+    if (mode === "finish") return form;
+    const details = element("details", "task-evidence-editor");
+    details.dataset.taskEvidenceEditor = "";
+    details.append(element("summary", null, labels.editEvidence), form);
+    return details;
   }
 
   function renderTasks(section, tasks, isLeader) {
@@ -461,11 +494,21 @@
           }
           if (editor === form && editor.dataset.taskId === id) closeEditor(true);
         });
-      } else if (form.dataset.taskForm === "finish") {
+      } else if (form.dataset.taskForm) {
         const id = form.closest("[data-task-id]").dataset.taskId;
         const evidenceUrl = body.evidenceUrl.trim();
-        const formFeedback = form.querySelector("[data-task-finish-feedback]");
-        void mutate(button, formFeedback, () => act(id, "finish", evidenceUrl ? { evidenceUrl } : {}));
+        const formFeedback = form.querySelector("[data-task-evidence-feedback]");
+        void mutate(button, formFeedback, async () => {
+          if (form.dataset.taskForm === "finish") {
+            await act(id, "finish", { evidenceUrl });
+          } else {
+            await api("PATCH", `${taskPath(id)}/evidence`, { evidenceUrl });
+            const input = form.elements.evidenceUrl;
+            input.defaultValue = evidenceUrl;
+            if (input.value === body.evidenceUrl) input.value = evidenceUrl;
+            formFeedback.textContent = labels.evidenceSaved;
+          }
+        });
       }
     });
 
@@ -645,6 +688,30 @@
     document.addEventListener("visibilitychange", () => refresh());
   }
 
+  function setupReceiptActions(actions) {
+    const copy = actions.querySelector("[data-copy-receipt]");
+    const print = actions.querySelector("[data-print-receipt]");
+    const feedback = actions.querySelector("[data-receipt-feedback]");
+    const field = actions.querySelector("[data-receipt-copy-field]");
+    const text = actions.querySelector("[data-receipt-text]");
+    copy.disabled = print.disabled = false;
+
+    copy.addEventListener("click", async () => {
+      feedback.textContent = "";
+      try {
+        await navigator.clipboard.writeText(text.value);
+        field.hidden = true;
+        feedback.textContent = copy.dataset.copied;
+      } catch {
+        field.hidden = false;
+        text.focus();
+        text.select();
+        feedback.textContent = copy.dataset.copyManually;
+      }
+    });
+    print.addEventListener("click", () => window.print());
+  }
+
   window.siapaCarry = { api, formatLocalTimes };
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -656,5 +723,7 @@
     document.querySelectorAll("[data-group-form]").forEach(setupGroupForm);
     const groupPage = document.querySelector("[data-group-page]");
     if (groupPage) setupGroupPage(groupPage);
+    const receiptActions = document.querySelector("[data-receipt-actions]");
+    if (receiptActions) setupReceiptActions(receiptActions);
   });
 })();

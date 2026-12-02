@@ -77,10 +77,13 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
             <label for="group-link">{t("group.link")}</label>
             <input id="group-link" type="url" value={groupUrl} readonly data-group-link />
           </div>
-          <button type="button" class="button button-secondary" data-copy-link disabled
-            data-copied={t("group.link_copied")} data-copy-manually={t("group.copy_manually")}>
-            {t("group.copy_link")}
-          </button>
+          <div class="actions">
+            <button type="button" class="button button-secondary" data-copy-link disabled
+              data-copied={t("group.link_copied")} data-copy-manually={t("group.copy_manually")}>
+              {t("group.copy_link")}
+            </button>
+            <a class="button button-secondary" href={`${path}/receipt`}>{t("receipt.view")}</a>
+          </div>
           <p class="form-feedback" role="status" data-copy-feedback />
         </section>
 

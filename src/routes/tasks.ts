@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { requireAccount } from "../auth/session.ts";
+import { normalizeEvidenceUrl } from "../groups/evidence.ts";
 import { requireGroupLeader } from "../groups/store.ts";
 import {
   getTask, listTasks, logTaskEvent, MEMBER_TASK_TRANSITIONS, TASK_EFFORT_VALUES, TASK_LIMIT, TASK_STATUSES,
-  type MemberTaskAction, type TaskEventKind, type TaskStatus,
+  type MemberTaskAction, type TaskEventKind, type TaskRecord, type TaskStatus,
 } from "../groups/tasks.ts";
 import { ApiError } from "../http/errors.ts";
 import { intParam, readJson, requireJson } from "../http/validate.ts";
@@ -23,12 +24,8 @@ const fieldKeys = {
   status: "task.status", holderMemberId: "task.holder_field", evidenceUrl: "task.evidence",
 };
 const invalidHolder = () => new ApiError(400, "invalid", "error.invalid_task_holder");
-const finishSchema = z.object({
-  evidenceUrl: z.string().trim().max(500).refine((url) => {
-    if (!url) return true;
-    return /^https?:\/\//i.test(url) && URL.canParse(url);
-  }).optional(),
-});
+const finishSchema = z.object({ evidenceUrl: z.unknown().optional() });
+const editEvidenceSchema = z.strictObject({ evidenceUrl: z.unknown() });
 const assignSchema = z.object({
   status: z.enum(TASK_STATUSES),
   holderMemberId: z.int().positive().nullish(),
@@ -91,6 +88,38 @@ taskRoutes.patch("/api/tasks/:id", async (c) => {
     ).run({ id, title, description, effort, now: timestamp });
     const kind = Object.keys(patch).length === 1 && position !== undefined ? "task_reordered" : "task_updated";
     logTaskEvent(db, groupId, leaderId, kind, timestamp, before, getTask(db, id));
+  }).immediate();
+  return c.json({ ok: true });
+});
+
+taskRoutes.patch("/api/tasks/:id/evidence", async (c) => {
+  const { id: accountId } = requireAccount(c);
+  const { db, now } = c.var.deps;
+  const id = intParam(c, "id");
+
+  function requireEvidenceEditor(task: TaskRecord) {
+    const actor = db.query<{ id: number; role: string }, { groupId: string; accountId: number }>(
+      "SELECT id, role FROM members WHERE group_id = $groupId AND account_id = $accountId AND removed_at IS NULL",
+    ).get({ groupId: task.groupId, accountId });
+    if (!actor || (actor.id !== task.holderMemberId && actor.role !== "leader")) {
+      throw new ApiError(403, "not_task_holder", "error.not_task_holder");
+    }
+    if (task.status !== "done") throw invalidTransition("evidence");
+    return actor.id;
+  }
+
+  requireEvidenceEditor(getTask(db, id));
+  requireJson(c);
+  const body = await readJson(c, editEvidenceSchema, fieldKeys);
+  const evidenceUrl = normalizeEvidenceUrl(body.evidenceUrl);
+  db.transaction(() => {
+    const before = getTask(db, id);
+    const actorId = requireEvidenceEditor(before);
+    if (before.evidenceUrl === evidenceUrl) return;
+    const timestamp = now().toISOString();
+    db.query("UPDATE tasks SET evidence_url = $evidenceUrl, updated_at = $now WHERE id = $id")
+      .run({ id, evidenceUrl, now: timestamp });
+    logTaskEvent(db, before.groupId, actorId, "task_evidence_updated", timestamp, before, getTask(db, id));
   }).immediate();
   return c.json({ ok: true });
 });
@@ -173,7 +202,9 @@ taskRoutes.post("/api/tasks/:id/:action", async (c) => {
       kind = transition.kind;
     }
     let evidenceUrl = holderMemberId !== null && holderMemberId === before.holderMemberId ? before.evidenceUrl : null;
-    if (command.action !== "assign" && command.finish?.evidenceUrl !== undefined) evidenceUrl = command.finish.evidenceUrl || null;
+    if (command.action !== "assign" && command.finish?.evidenceUrl !== undefined) {
+      evidenceUrl = normalizeEvidenceUrl(command.finish.evidenceUrl);
+    }
     const doneAt = status === "done" ? before.doneAt ?? timestamp : null;
     const result = db.query(
       `UPDATE tasks SET status = $status, holder_member_id = $holderMemberId, done_at = $doneAt,
