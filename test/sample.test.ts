@@ -254,7 +254,7 @@ test("Sample Group creation allows ten requests per IP per hour in each app", as
 test("the landing form and guided Sample Group page work with strict CSP", async () => {
   const landing = await request("GET", "/");
   const landingHtml = await landing.text();
-  expect(landingHtml).toMatch(/<form method="post" action="\/sample"><button class="button button-primary" type="submit">Try a sample assignment<\/button>/);
+  expect(landingHtml).toMatch(/<form method="post" action="\/sample"[^>]*data-sample-start[^>]*><button class="button button-primary" type="submit">Try a sample assignment<\/button>/);
   expect(landingHtml).toContain('class="button button-secondary" href="/new">Start a Group');
   expect(landing.headers.get("Content-Security-Policy")).toContain("form-action 'self'");
   expect((await request("POST", "/sample", { headers: { Origin: "https://different.example" } })).status).toBe(403);

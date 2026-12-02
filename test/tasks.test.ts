@@ -222,18 +222,24 @@ test("group state and HTML show an accessible Effort breakdown and permitted Tas
 });
 
 test("the change log records Task before/after values, actor and the latest 20 events", async () => {
-  const { leader, create, page, state } = await createGroup();
+  const { id: groupId, leader, create, page, state } = await createGroup();
+  const latestEvent = () => {
+    const row = testApp.db.query<{ kind: string; memberId: number | null; taskId: number | null; detail: string }, { groupId: string }>(
+      "SELECT kind, member_id AS memberId, task_id AS taskId, detail FROM events WHERE group_id = $groupId ORDER BY id DESC LIMIT 1",
+    ).get({ groupId })!;
+    return { ...row, detail: JSON.parse(row.detail) as Record<string, unknown> };
+  };
   const actor = (await state(leader)).viewer.memberId;
   const id = await create("Prepare poster", 3);
-  expect((await state()).events[0]).toMatchObject({ kind: "task_created", memberId: actor, taskId: id,
+  expect(latestEvent()).toMatchObject({ kind: "task_created", memberId: actor, taskId: id,
     detail: { before: null, after: { title: "Prepare poster", effort: 3, status: "open" } } });
   expect((await act(id, "claim", leader)).status).toBe(200);
-  expect((await state()).events[0]).toMatchObject({ kind: "task_claimed", memberId: actor, taskId: id,
+  expect(latestEvent()).toMatchObject({ kind: "task_claimed", memberId: actor, taskId: id,
     detail: { before: { status: "open", holderMemberId: null }, after: { status: "claimed", holderMemberId: actor } } });
   expect((await request("PATCH", taskPath(id), leader, { effort: 5 })).status).toBe(200);
-  expect((await state()).events[0]).toMatchObject({ kind: "task_updated", detail: { before: { effort: 3 }, after: { effort: 5 } } });
+  expect(latestEvent()).toMatchObject({ kind: "task_updated", detail: { before: { effort: 3 }, after: { effort: 5 } } });
   expect((await request("DELETE", taskPath(id), leader)).status).toBe(200);
-  expect((await state()).events[0]).toMatchObject({ kind: "task_deleted", taskId: null, memberId: actor,
+  expect(latestEvent()).toMatchObject({ kind: "task_deleted", taskId: null, memberId: actor,
     detail: { before: { title: "Prepare poster", effort: 5, status: "claimed" }, after: null } });
   const deletedHtml = await (await request("GET", page)).text();
   expect(deletedHtml).toContain("Aisyah deleted the Task “Prepare poster”.");
@@ -246,4 +252,12 @@ test("the change log records Task before/after values, actor and the latest 20 e
   expect(html.match(/data-local-time/g)).toHaveLength(20);
   expect(html).toContain("Aisyah added the Task “Log 21”.");
   expect(html).not.toContain("Aisyah added the Task “Log 1”.");
+
+  // Public Group state omits raw event snapshots (superseded descriptions stay out of JSON).
+  const secretDesc = "Superseded private note 98765";
+  const createdRes = await request("POST", `/api/groups/${groupId}/tasks`, leader, { title: "Edit me", description: secretDesc, effort: 2 });
+  const { id: createdId } = (await createdRes.json()) as { id: number };
+  await request("PATCH", taskPath(createdId), leader, { description: "Clean description" });
+  const publicStateText = await (await request("GET", `/api/groups/${groupId}/state`)).text();
+  expect(publicStateText).not.toContain(secretDesc);
 });

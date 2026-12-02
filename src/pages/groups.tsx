@@ -127,8 +127,8 @@ export function GroupPage({ locale, t, account, state, groupUrl, canActAsSample 
         {viewer.isMember && <LecturerBanner link={lecturerLink} t={t} />}
         <header>
           {group.isSample && <p class="sample-badge" title={t("group.sample")}>{t("sample.badge")}</p>}
-          <h1>{group.title}</h1>
-          <p>{t("group.due_date")}{" · "}<time datetime={group.dueDate}>{group.dueDate}</time></p>
+          <h1 data-group-title>{group.title}</h1>
+          <p>{t("group.due_date")}{" · "}<time datetime={group.dueDate} data-group-due-date>{group.dueDate}</time></p>
           {!viewer.signedIn && !group.isSample && (
             <a class="button button-primary" href={"/login?next=" + path}>{t("group.sign_in_to_join")}</a>
           )}
@@ -161,16 +161,13 @@ export function GroupPage({ locale, t, account, state, groupUrl, canActAsSample 
 
         <section class="card">
           <h2>{t("group.brief")}</h2>
-          {group.brief ? (
-            <>
-              <div id="brief-text" class="brief-text" data-brief-text>{group.brief}</div>
-              <button type="button" class="button button-secondary brief-toggle" hidden data-brief-toggle
-                aria-controls="brief-text" aria-expanded="false"
-                data-show-more={t("brief.show_more")} data-show-less={t("brief.show_less")}>
-                {t("brief.show_more")}
-              </button>
-            </>
-          ) : <p class="muted">{t("brief.empty")}</p>}
+          <div id="brief-text" class="brief-text" data-brief-text hidden={!group.brief}>{group.brief}</div>
+          <button type="button" class="button button-secondary brief-toggle" hidden data-brief-toggle
+            aria-controls="brief-text" aria-expanded="false"
+            data-show-more={t("brief.show_more")} data-show-less={t("brief.show_less")}>
+            {t("brief.show_more")}
+          </button>
+          <p class="muted" data-brief-empty hidden={Boolean(group.brief)}>{t("brief.empty")}</p>
         </section>
 
         <section class="card">

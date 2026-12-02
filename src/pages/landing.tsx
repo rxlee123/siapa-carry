@@ -16,13 +16,14 @@ export function LandingPage({ locale, t, account }: LandingPageProps) {
         <h1>{instance.name}</h1>
         <p class="lead">{t("app.tagline")}</p>
         <div class="actions">
-          <form method="post" action="/sample">
+          <form method="post" action="/sample" data-sample-start data-request-error={t("error.internal")}>
             <button class="button button-primary" type="submit">{t("landing.try_sample")}</button>
           </form>
           <a class="button button-secondary" href="/new">
             {t("landing.start")}
           </a>
         </div>
+        <p class="form-feedback" role="status" data-sample-feedback />
       </section>
 
       <ol class="steps">

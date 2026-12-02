@@ -22,7 +22,7 @@ export function MePage({ locale, t, account }: MePageProps) {
         </form>
 
         <section class="card account-actions">
-          <form method="post" action="/auth/logout">
+          <form method="post" action="/auth/logout" data-account-logout>
             <button class="button button-secondary" type="submit">{t("account.sign_out")}</button>
           </form>
           <div>

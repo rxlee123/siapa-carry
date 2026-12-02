@@ -39,6 +39,24 @@
     const nameInput = renameForm.elements.namedItem("displayName");
     const deleteButton = page.querySelector("[data-account-delete]");
     const deleteFeedback = deleteButton.parentElement.querySelector("[data-account-feedback]");
+    const logoutForm = page.querySelector("[data-account-logout]");
+    const logoutButton = logoutForm?.querySelector("button[type=submit]");
+
+    if (logoutForm && logoutButton) {
+      logoutForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (logoutButton.disabled) return;
+        saveButton.disabled = deleteButton.disabled = logoutButton.disabled = true;
+        deleteFeedback.textContent = "";
+        try {
+          await api("POST", logoutForm.action);
+          window.location.assign("/");
+        } catch (error) {
+          deleteFeedback.textContent = error.userMessage || page.dataset.requestError;
+          saveButton.disabled = deleteButton.disabled = logoutButton.disabled = false;
+        }
+      });
+    }
 
     renameForm.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -73,12 +91,13 @@
   }
 
   function formatLocalTimes(root = document) {
+    const locale = document.documentElement.lang || undefined;
     for (const el of root.querySelectorAll("time[data-local-time]")) {
       const iso = el.getAttribute("datetime");
       if (!iso) continue;
       const date = new Date(iso);
       if (Number.isNaN(date.getTime())) continue;
-      el.textContent = new Intl.DateTimeFormat(undefined, {
+      el.textContent = new Intl.DateTimeFormat(locale, {
         dateStyle: "medium",
         timeStyle: "short",
       }).format(date);
@@ -634,6 +653,25 @@
           if (panels.get(key) !== next) render();
           panels.set(key, next);
         };
+        update("group", state.group, () => {
+          const titleEl = page.querySelector("[data-group-title]");
+          if (titleEl) titleEl.textContent = state.group.title;
+          const dueEl = page.querySelector("[data-group-due-date]");
+          if (dueEl) {
+            dueEl.setAttribute("datetime", state.group.dueDate);
+            dueEl.textContent = state.group.dueDate;
+          }
+          const briefEl = page.querySelector("[data-brief-text]");
+          const briefEmpty = page.querySelector("[data-brief-empty]");
+          const briefToggle = page.querySelector("[data-brief-toggle]");
+          const hasBrief = Boolean(state.group.brief);
+          if (briefEl) {
+            briefEl.textContent = state.group.brief;
+            briefEl.hidden = !hasBrief;
+          }
+          if (briefEmpty) briefEmpty.hidden = hasBrief;
+          if (briefToggle && !hasBrief) briefToggle.hidden = true;
+        });
         update("members", state.members, () => {
           renderMembers(members, state.members, viewer.isLeader);
           taskControls.updateHolderOptions(state.members);
@@ -807,10 +845,30 @@
     });
   }
 
+  function setupSampleStart(form) {
+    const submit = form.querySelector("button[type=submit]");
+    const feedback = form.closest("section")?.querySelector("[data-sample-feedback]");
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      submit.disabled = true;
+      if (feedback) feedback.textContent = "";
+      try {
+        const { id } = await api("POST", form.action);
+        window.location.assign("/g/" + encodeURIComponent(id));
+      } catch (error) {
+        if (feedback) showError(feedback, error, form.dataset.requestError);
+        submit.disabled = false;
+      }
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     formatLocalTimes();
     const langSwitch = document.querySelector("[data-language-switch]");
     if (langSwitch) setupLanguageSwitch(langSwitch);
+    const sampleStart = document.querySelector("[data-sample-start]");
+    if (sampleStart) setupSampleStart(sampleStart);
     const devLogin = document.querySelector("[data-dev-login]");
     if (devLogin) setupDevLogin(devLogin);
     const accountPage = document.querySelector("[data-account-page]");

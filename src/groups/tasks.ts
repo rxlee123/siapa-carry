@@ -64,9 +64,9 @@ export function logTaskEvent(
 ) {
   const task = after ?? before;
   if (!task) throw new Error("A Task event needs a before or after value");
-  // Keep the Group ID in its own column and record Evidence presence, not the URL.
-  const snapshot = ({ id, position, title, description, effort, status, holderMemberId, evidenceUrl, doneAt, updatedAt }: Task) =>
-    ({ id, position, title, description, effort, status, holderMemberId, hasEvidence: evidenceUrl !== null, doneAt, updatedAt });
+  // Keep the Group ID in its own column; omit descriptions and Evidence URLs from event snapshots.
+  const snapshot = ({ id, position, title, effort, status, holderMemberId, evidenceUrl, doneAt, updatedAt }: Task) =>
+    ({ id, position, title, effort, status, holderMemberId, hasEvidence: evidenceUrl !== null, doneAt, updatedAt });
   const detail = JSON.stringify({ before: before && snapshot(before), after: after && snapshot(after) });
   db.query(
     `INSERT INTO events (group_id, member_id, task_id, kind, detail, created_at)

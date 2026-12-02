@@ -17,7 +17,9 @@ splitRoutes.post("/api/groups/:id/split", async (c) => {
     requireJson(c);
     const members = db.query<Pick<SplitMember, "id" | "joinedAt">, { groupId: string }>(
       `SELECT id, joined_at AS joinedAt FROM members
-       WHERE group_id = $groupId AND removed_at IS NULL ORDER BY joined_at, id`,
+       WHERE group_id = $groupId AND removed_at IS NULL
+         AND (account_id IS NOT NULL OR sample_name IS NOT NULL)
+       ORDER BY joined_at, id`,
     ).all({ groupId });
     if (members.length < 2) throw new ApiError(400, "split_needs_members", "error.split_needs_members");
 

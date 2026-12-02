@@ -304,6 +304,29 @@ test("a Split with no unclaimed Tasks leaves claimed and done Tasks and the chan
   expect(await group.state()).toEqual(before);
 });
 
+test("a Split skips Former members whose accounts were deleted", async () => {
+  using app = testApp();
+  const group = await createGroup(app);
+  const wei = await group.join("Wei Jie");
+  const priya = await group.join("Priya");
+  await group.create("Draft report", 5);
+  await group.create("Make slides", 3);
+  await group.create("Proofread", 2);
+
+  const deleted = await app.app.request("/api/me", {
+    method: "DELETE",
+    headers: { Cookie: priya.cookie, Origin: app.deps.config.publicOrigin },
+  });
+  expect(deleted.status).toBe(200);
+
+  const res = await group.run(group.leader);
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { proposals: { taskId: number; memberId: number }[] };
+  const proposedHolders = new Set(body.proposals.map((p) => p.memberId));
+  expect(proposedHolders.has(priya.memberId)).toBe(false);
+  expect(proposedHolders.has(wei.memberId)).toBe(true);
+});
+
 function testApp() {
   const app = createTestApp();
   return { ...app, [Symbol.dispose]: app.close };
