@@ -21,6 +21,7 @@ export function PrivacyPage({ locale, t, account }: Omit<LayoutProps, "title" | 
         <section class="card">
           <h2>{t("privacy.location_title")}</h2>
           <p class="muted">{t("privacy.location", { aiProvider })}</p>
+          {instance.imageBriefs && <p class="muted">{t("privacy.image_briefs", { aiProvider })}</p>}
         </section>
         <section class="card">
           <h2>{t("privacy.retention_title")}</h2>

@@ -109,7 +109,7 @@ describe("Brief uploads", () => {
     }
   });
 
-  test("extracts text from PDF and DOCX and explains the no-text PDF case", async () => {
+  test("extracts text from PDF and DOCX without using AI", async () => {
     const cookie = await devLogin(testApp);
     const pdf = await upload(fixture("brief.pdf", "application/pdf"), "brief.PDF", cookie);
     expect(pdf.status).toBe(200);
@@ -117,8 +117,7 @@ describe("Brief uploads", () => {
     const docx = await upload(fixture("brief.docx", "application/octet-stream"), "brief.docx", cookie);
     expect(docx.status).toBe(200);
     expect(await docx.json()).toEqual({ text: "Design a campus map.", truncated: false });
-    const scanned = await upload(fixture("scanned.pdf", "application/pdf"), "scanned.pdf", cookie);
-    expect(await expectError(scanned, 422, "pdf_no_text")).toBe("Photos and scanned files arrive on Saturday.");
+    expect(testApp.db.query("SELECT kind FROM ai_calls").all()).toEqual([]);
   });
 
   test("truncates the normalized text at 20,000 characters", async () => {
@@ -155,7 +154,7 @@ describe("Groups", () => {
     const html = await page.text();
     expect(html).toContain('type="date" name="dueDate"');
     expect(html).toContain('name="brief" rows="8" maxlength="20000"');
-    expect(html).toContain("Upload PDF or Word file");
+    expect(html).toContain("Upload PDF, Word, photo, or scan");
     for (const invalid of [
       { title: "   " }, { title: "x".repeat(81) }, { brief: "x".repeat(20_001) },
       { dueDate: "2026-02-29" }, { dueDate: "2026-2-02" }, { dueDate: "" },

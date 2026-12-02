@@ -121,13 +121,13 @@
       const file = fileInput.files[0];
       if (!file || submit.disabled) return;
       submit.disabled = upload.disabled = brief.readOnly = true;
-      uploadFeedback.textContent = "";
+      uploadFeedback.textContent = uploadFeedback.dataset.extracting;
       try {
         const body = new FormData();
         body.append("file", file);
         const { text, truncated } = await api("POST", "/api/briefs/extract", body);
         brief.value = text;
-        if (truncated) uploadFeedback.textContent = uploadFeedback.dataset.truncated;
+        uploadFeedback.textContent = truncated ? uploadFeedback.dataset.truncated : "";
       } catch (error) {
         showError(uploadFeedback, error, fallback);
       } finally {

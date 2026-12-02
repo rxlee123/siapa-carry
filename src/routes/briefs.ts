@@ -3,22 +3,28 @@ import { bodyLimit } from "hono/body-limit";
 import JSZip from "jszip";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
+import type { ImageMime } from "../ai/index.ts";
 import { requireAccount } from "../auth/session.ts";
+import { detectPhoto, photoDimensions } from "../briefs/photo.ts";
 import { ApiError } from "../http/errors.ts";
 import { rateLimit } from "../http/rate-limit.ts";
+import { instance } from "../instance.ts";
 import type { AppEnv } from "../types.ts";
+import { recordAiCall, requireAiCallRoom, runAiCall } from "./ai-call.ts";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 // Allow room for the multipart boundary and headers, then apply the exact limit to the file.
 const MAX_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024;
 export const MAX_BRIEF_LENGTH = 20_000;
+const MAX_IMAGE_PIXELS = 8_000_000;
 
 const PDF_HEADER = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const ZIP_HEADER = [0x50, 0x4b, 0x03, 0x04];
 const unsupportedFile = () => new ApiError(400, "unsupported_file_type", "error.unsupported_file_type");
 
 async function readPdf(bytes: Uint8Array): Promise<string> {
-  const pdf = await getDocumentProxy(bytes, { verbosity: 0, stopAtErrors: true });
+  // PDF.js can transfer ownership of its input. Keep the original for scanned PDFs.
+  const pdf = await getDocumentProxy(new Uint8Array(bytes), { verbosity: 0, stopAtErrors: true });
   try {
     return (await extractText(pdf, { mergePages: true })).text;
   } finally {
@@ -31,6 +37,10 @@ async function readDocx(buffer: Buffer): Promise<string> {
   const document = zip.file("word/document.xml");
   if (document?.unsafeOriginalName !== "word/document.xml") throw unsupportedFile();
   return (await mammoth.extractRawText({ buffer })).value;
+}
+
+function normalizeText(text: string): string {
+  return text.replace(/\r\n?/g, "\n").replace(/\0/g, "").normalize("NFC").trim();
 }
 
 export function createBriefRoutes() {
@@ -58,17 +68,39 @@ export function createBriefRoutes() {
     const name = file.name.toLowerCase();
     const pdf = name.endsWith(".pdf") && PDF_HEADER.every((byte, index) => buffer[index] === byte);
     const docx = name.endsWith(".docx") && ZIP_HEADER.every((byte, index) => buffer[index] === byte);
-    if (!pdf && !docx) throw unsupportedFile();
-
-    let text: string;
-    try {
-      text = pdf ? await readPdf(buffer) : await readDocx(buffer);
-    } catch {
-      // Parser failures can carry content from the upload. Return a translated error without logging them.
+    const photo = detectPhoto(name, buffer);
+    const { ai, db, now } = c.var.deps;
+    const imageBriefs = instance.imageBriefs && ai.available;
+    let text = "";
+    if (photo) {
+      const dimensions = photoDimensions(buffer, photo);
+      if (!dimensions) throw new ApiError(400, "invalid_image", "error.invalid_image");
+      if (dimensions.width * dimensions.height > MAX_IMAGE_PIXELS) {
+        throw new ApiError(400, "image_too_large", "error.image_too_large");
+      }
+    } else if (pdf || docx) {
+      try {
+        text = normalizeText(pdf ? await readPdf(buffer) : await readDocx(buffer));
+      } catch {
+        // Parser failures can carry content from the upload. Do not log them.
+        throw unsupportedFile();
+      }
+    } else {
+      if (imageBriefs) throw new ApiError(400, "unsupported_file_type", "error.unsupported_brief_type");
       throw unsupportedFile();
     }
-    text = text.replace(/\r\n?/g, "\n").replace(/\0/g, "").normalize("NFC").trim();
-    if (pdf && !text) throw new ApiError(422, "pdf_no_text", "error.pdf_no_text");
+
+    const mime: ImageMime | undefined = photo ?? (pdf && !text ? "application/pdf" : undefined);
+    if (mime) {
+      if (!imageBriefs) throw new ApiError(503, "ai_unavailable", "brief.images_off");
+      const { id: accountId } = requireAccount(c);
+      const time = now();
+      db.transaction(() => {
+        requireAiCallRoom(db, accountId, time);
+        recordAiCall(db, accountId, null, "image", time);
+      }).immediate();
+      text = normalizeText(await runAiCall(c, "image", (signal) => ai.readImage(buffer, mime, signal)));
+    }
     const truncated = text.length > MAX_BRIEF_LENGTH;
     if (truncated) text = text.slice(0, MAX_BRIEF_LENGTH).replace(/[\uD800-\uDBFF]$/, "");
     return c.json({ text, truncated });
