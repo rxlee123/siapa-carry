@@ -17,7 +17,7 @@ function failedSignIn(c: Context<AppEnv>, next?: string) {
 
 export function createAuthRoutes() {
   const routes = new Hono<AppEnv>();
-  const limitCallback = rateLimit({ name: "sign-in-callback", limit: 30, windowMs: 60_000 });
+  const limitSignIn = rateLimit({ name: "sign-in", limit: 20, windowMs: 60_000 });
 
   routes.get("/login", (c) => {
     const { config } = c.get("deps");
@@ -37,7 +37,7 @@ export function createAuthRoutes() {
 
   for (const provider of OAUTH_PROVIDERS) {
     const path = "/auth/" + provider;
-    routes.get(path, async (c) => {
+    routes.get(path, limitSignIn, async (c) => {
       const oauth = oauthClient(c.get("deps").config, provider);
       if (!oauth) return c.notFound();
 
@@ -46,7 +46,7 @@ export function createAuthRoutes() {
       return c.redirect(url.toString());
     });
 
-    routes.get(path + "/callback", limitCallback, async (c) => {
+    routes.get(path + "/callback", limitSignIn, async (c) => {
       const deps = c.get("deps");
       const oauth = oauthClient(deps.config, provider);
       if (!oauth) return c.notFound();
@@ -77,7 +77,7 @@ export function createAuthRoutes() {
     });
   }
 
-  routes.post("/auth/dev", async (c) => {
+  routes.post("/auth/dev", limitSignIn, async (c) => {
     const deps = c.get("deps");
     if (!deps.config.devLogin) return c.notFound();
 

@@ -25,7 +25,7 @@ export function LoginPage({ locale, t, account, providers, devLogin, failed, nex
 
         <section class="card" aria-labelledby="sign-in-privacy">
           <h2 id="sign-in-privacy">{t("login.before_sign_in")}</h2>
-          <p class="muted">{t("login.privacy_note")}</p>
+          <p class="muted">{t("login.privacy_note")} <a href="/privacy">{t("login.privacy_link")}</a></p>
           {providers.length > 0 && (
             <div class="actions">
               {providers.map((provider) => (

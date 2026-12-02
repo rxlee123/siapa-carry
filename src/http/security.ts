@@ -14,13 +14,13 @@ export const CSP = [
   ...(instance.frameAncestors ? [`frame-ancestors ${instance.frameAncestors}`] : []),
 ].join("; ");
 
-export function applySecurityHeaders(c: Context<AppEnv>): void {
+function applySecurityHeaders(c: Context<AppEnv>): void {
   c.header("Content-Security-Policy", CSP);
   c.header("Referrer-Policy", "no-referrer");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("Cross-Origin-Opener-Policy", "same-origin");
   c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  if (!c.res.headers.has("Cache-Control")) c.header("Cache-Control", "no-store");
+  c.header("Cache-Control", "no-store");
 }
 
 /**
@@ -47,12 +47,12 @@ export function requestGuard(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     if (!SAFE_METHODS.has(c.req.method)) {
       const origin = c.req.header("origin");
-      if (origin && origin !== c.get("deps").config.publicOrigin) {
+      if (origin !== undefined && origin !== c.get("deps").config.publicOrigin) {
         throw new ApiError(403, "bad_origin", "error.bad_origin");
       }
       if (c.req.path.startsWith("/api/")) {
         const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
-        const hasBody = c.req.method !== "DELETE" || type !== "";
+        const hasBody = c.req.method !== "DELETE" || c.req.raw.body !== null || type !== "";
         if (hasBody && type !== "application/json" && type !== "multipart/form-data") {
           throw new ApiError(415, "bad_content_type", "error.bad_content_type");
         }

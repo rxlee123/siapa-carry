@@ -1,12 +1,11 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { getConnInfo } from "hono/bun";
-import { ApiError } from "./errors.ts";
 import type { AppEnv } from "../types.ts";
 
 /**
- * The visitor's IP address, used only as a rate-limit key and never stored.
- * With `TRUST_PROXY=1` (behind Caddy or Santai's proxy) it is the last entry of
- * X-Forwarded-For, which the nearest proxy appended.
+ * The visitor's IP address, used only as an in-memory rate-limit key. It is
+ * never persisted or logged. With `TRUST_PROXY=1` (behind Caddy or Santai's
+ * proxy) it is the last entry of X-Forwarded-For, which the nearest proxy appended.
  */
 export function clientIp(c: Context<AppEnv>): string {
   if (c.get("deps").config.trustProxy) {
@@ -24,8 +23,8 @@ export function clientIp(c: Context<AppEnv>): string {
 type Bucket = { count: number; resetAt: number };
 
 /**
- * A fixed-window counter kept in memory, per process. Restarting the server
- * resets every limit, which is acceptable at this size.
+ * A fixed-window counter kept in memory. Restarting the server resets every
+ * limit, which is acceptable at this size.
  */
 export class RateLimiter {
   private readonly buckets = new Map<string, Bucket>();
@@ -58,13 +57,14 @@ export class RateLimiter {
  *   const uploads = rateLimit({ name: "uploads", limit: 10, windowMs: 60 * 60_000 });
  *   routes.post("/api/briefs/extract", uploads, handler);
  *
- * Each call makes its own limiter, so create it once at module level.
+ * Each call makes its own limiter. Create it once in an app or route factory,
+ * not at module level, so apps sharing a process don't share rate limits.
  */
 export function rateLimit(options: { name: string; limit: number; windowMs: number }): MiddlewareHandler<AppEnv> {
   const limiter = new RateLimiter(options.limit, options.windowMs);
   return async (c, next) => {
-    if (!limiter.hit(`${options.name}:${clientIp(c)}`)) {
-      throw new ApiError(429, "rate_limited", "error.rate_limited");
+    if (!limiter.hit(`${options.name}:${clientIp(c)}`, c.var.deps.now().getTime())) {
+      return c.json({ error: { code: "rate_limited", message: c.var.t("error.rate_limited") } }, 429);
     }
     await next();
   };

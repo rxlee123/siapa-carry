@@ -45,12 +45,12 @@ export function loadConfig(env: Env): Config {
     if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error();
     publicOrigin = url.origin;
   } catch {
-    throw new ConfigError(`PUBLIC_URL must be an http or https address, got "${publicUrl}".`);
+    throw new ConfigError("PUBLIC_URL must be an http or https address.");
   }
 
   const port = Number(env.PORT || "3000");
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new ConfigError(`PORT must be a whole number from 1 to 65535, got "${env.PORT}".`);
+    throw new ConfigError("PORT must be a whole number from 1 to 65535.");
   }
 
   const devLogin = env.DEV_LOGIN === "1";
