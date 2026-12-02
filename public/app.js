@@ -833,6 +833,28 @@
 
   window.siapaCarry = { api, formatLocalTimes };
 
+  function setupThemeToggle(button) {
+    const root = document.documentElement;
+    const prefersDark = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDark = () => (root.dataset.theme ? root.dataset.theme === "dark" : prefersDark());
+    const sync = () => {
+      const dark = isDark();
+      const nextLabel = dark ? button.dataset.labelLight : button.dataset.labelDark;
+      button.setAttribute("aria-pressed", String(dark));
+      if (nextLabel) {
+        button.setAttribute("aria-label", nextLabel);
+        button.title = nextLabel;
+      }
+    };
+    sync();
+    button.addEventListener("click", () => {
+      const next = isDark() ? "light" : "dark";
+      root.dataset.theme = next;
+      document.cookie = `theme=${next};path=/;max-age=31536000;samesite=lax`;
+      sync();
+    });
+  }
+
   function setupLanguageSwitch(langSwitch) {
     const current = langSwitch.dataset.currentLang;
     langSwitch.querySelectorAll("[data-lang]").forEach((option) => {
@@ -865,6 +887,8 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     formatLocalTimes();
+    const themeToggle = document.querySelector("[data-theme-toggle]");
+    if (themeToggle) setupThemeToggle(themeToggle);
     const langSwitch = document.querySelector("[data-language-switch]");
     if (langSwitch) setupLanguageSwitch(langSwitch);
     const sampleStart = document.querySelector("[data-sample-start]");

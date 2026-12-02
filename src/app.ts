@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
+import { getCookie } from "hono/cookie";
 import { sessionMiddleware } from "./auth/session.ts";
 import { errorHandler, notFoundHandler } from "./http/errors.ts";
 import { rateLimit } from "./http/rate-limit.ts";
@@ -35,6 +36,17 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   });
   app.use("*", requestLogger());
   app.use("*", securityHeaders());
+  app.use("*", async (c, next) => {
+    await next();
+    const theme = getCookie(c, "theme");
+    if ((theme === "dark" || theme === "light") && c.res.headers.get("content-type")?.includes("text/html")) {
+      const html = await c.res.text();
+      c.res = new Response(html.replace("<html ", `<html data-theme="${theme}" `), {
+        status: c.res.status,
+        headers: c.res.headers,
+      });
+    }
+  });
   app.use("*", i18nMiddleware());
   // The public Lecturer view never reads or updates a visitor's session.
   app.route("/", lecturerViewRoute);

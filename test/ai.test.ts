@@ -18,10 +18,6 @@ const ILMU_ENV = {
   AI_MODEL: "ilmu-v3.1",
   AI_VISION_MODEL: "ilmu-vision-v1.3",
 };
-const SANTAI_ENV = {
-  SANTAI_AI_BASE_URL: "https://broker.santai.example",
-  SANTAI_AI_TOKEN: "santai-token",
-};
 const DRAFT_INPUT: DraftInput = {
   brief: "Write a group report about campus recycling.",
   dueDate: "2026-12-20",
@@ -80,10 +76,8 @@ afterEach(() => {
 test("the HTTP provider is selected by env, in contract order", async () => {
   expect(createAiClient({ AI_FAKE: "1", ...ILMU_ENV }).available).toBe(true);
   expect(createAiClient(ILMU_ENV).available).toBe(true);
-  expect(createAiClient(SANTAI_ENV).available).toBe(true);
   expect(createAiClient({ AI_BASE_URL: "https://x.example" }).available).toBe(false);
   expect(createAiClient({ AI_API_KEY: "k" }).available).toBe(false);
-  expect(createAiClient({ SANTAI_AI_BASE_URL: "https://x.example" }).available).toBe(false);
   expect(createAiClient({}).available).toBe(false);
 });
 
@@ -116,23 +110,6 @@ test("draftTasks posts a Messages request with the contract headers, model and c
   expect(AI_MAX_TOKENS).toBeLessThanOrEqual(2_000);
   expect(AI_TIMEOUT_MS).toBe(45_000);
   expect(body.messages).toEqual([{ role: "user", content: draftUserPrompt(DRAFT_INPUT) }]);
-});
-
-test("the same code works against the Santai broker with its token", async () => {
-  const { fetch, calls } = fakeFetch([messageReply(JSON.stringify({ tasks: validTasks() }))]);
-  const wired = createHttpAiClient({
-    baseUrl: SANTAI_ENV.SANTAI_AI_BASE_URL!,
-    apiKey: SANTAI_ENV.SANTAI_AI_TOKEN!,
-    model: "santai",
-    visionModel: "santai",
-    fetch,
-  });
-  expect(await wired.draftTasks(DRAFT_INPUT)).toHaveLength(6);
-  expect(calls[0]!.url).toBe("https://broker.santai.example/v1/messages");
-  const { headers, body } = sentJson(calls[0]!);
-  expect(headers["x-api-key"]).toBe("santai-token");
-  expect(body.model).toBe("santai");
-  expect(body.max_tokens).toBe(AI_MAX_TOKENS);
 });
 
 test("the prompt asks for JSON only, 6 to 15 tasks, and ignores Brief instructions", () => {
@@ -259,10 +236,10 @@ test("a reply with no text blocks is upstream, and JSON garbage is upstream", as
 });
 
 test("drafting through the app uses the configured provider and records the call", async () => {
-  // The route layer drives the same createAiClient wiring with SANTAI env and its own abort signal.
+  // The route layer drives the same createAiClient wiring with ILMU env and its own abort signal.
   const { fetch } = fakeFetch([messageReply(JSON.stringify({ tasks: validTasks() }))]);
   const globalFetch = spyOn(globalThis, "fetch").mockImplementation(fetch);
-  const testApp: TestApp = createTestApp({ env: { AI_FAKE: undefined, ...SANTAI_ENV } });
+  const testApp: TestApp = createTestApp({ env: { AI_FAKE: undefined, ...ILMU_ENV } });
   try {
     const cookie = await devLogin(testApp, "Aisyah");
     const res = await testApp.app.request("/api/groups", {

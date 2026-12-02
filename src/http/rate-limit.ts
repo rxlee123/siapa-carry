@@ -4,8 +4,8 @@ import type { AppEnv } from "../types.ts";
 
 /**
  * The visitor's IP address, used only as an in-memory rate-limit key. It is
- * never persisted or logged. With `TRUST_PROXY=1` (behind Caddy or Santai's
- * proxy) it is the last entry of X-Forwarded-For, which the nearest proxy appended.
+ * never persisted or logged. With `TRUST_PROXY=1` (behind a reverse proxy such as
+ * Caddy) it is the last entry of X-Forwarded-For, which the nearest proxy appended.
  */
 export function clientIp(c: Context<AppEnv>): string {
   if (c.get("deps").config.trustProxy) {

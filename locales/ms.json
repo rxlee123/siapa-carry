@@ -2,6 +2,8 @@
   "app.tagline": "Bahagi tugasan kumpulan dengan adil, dan tunjukkan siapa buat apa.",
   "nav.sign_in": "Log masuk",
   "nav.account": "Akaun",
+  "nav.theme_dark": "Mod gelap",
+  "nav.theme_light": "Mod terang",
   "login.before_sign_in": "Sebelum anda log masuk",
   "login.privacy_note": "Nama paparan ialah satu-satunya maklumat profil yang kami simpan. Kami tidak pernah meminta alamat e-mel anda.",
   "login.privacy_link": "Baca notis privasi kami.",

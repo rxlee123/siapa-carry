@@ -2,6 +2,8 @@
   "app.tagline": "Split a group assignment fairly, and show who did what.",
   "nav.sign_in": "Sign in",
   "nav.account": "Account",
+  "nav.theme_dark": "Dark mode",
+  "nav.theme_light": "Light mode",
   "login.before_sign_in": "Before you sign in",
   "login.privacy_note": "Your display name is the only profile detail we store. We never request your email address.",
   "login.privacy_link": "Read our privacy notice.",

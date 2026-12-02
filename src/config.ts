@@ -24,7 +24,7 @@ export type Config = {
   microsoft?: OAuthCredentials;
   /** `DEV_LOGIN=1`: offer "Sign in as test user". Never allowed in production. */
   devLogin: boolean;
-  /** `TRUST_PROXY=1`: read the client IP from X-Forwarded-For (behind Caddy or Santai). */
+  /** `TRUST_PROXY=1`: read the client IP from X-Forwarded-For (behind a reverse proxy such as Caddy). */
   trustProxy: boolean;
 };
 

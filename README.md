@@ -9,7 +9,6 @@ One student pastes or uploads the assignment brief. AI drafts the tasks with eff
 Built for [ILMUcode: Jom Bina](https://hackathon.ilmu.ai/competitions/2) (YTL AI Labs), 1–8 December 2026. Status: in development.
 
 - [CONTEXT.md](CONTEXT.md): the terms this repo uses
-- [docs/adr/](docs/adr/): decisions and the reasons for them
 
 ## Running locally
 

@@ -9,14 +9,12 @@
  *   2. `AI_BASE_URL` + `AI_API_KEY`: any Anthropic-compatible Messages API.
  *      ILMU: AI_BASE_URL=https://api.ilmu.ai/anthropic, AI_MODEL=ilmu-v3.1
  *      (or ilmu-glm-5.3-flash), AI_VISION_MODEL=ilmu-glm-5.3-flash.
- *   3. `SANTAI_AI_BASE_URL` + `SANTAI_AI_TOKEN`: Santai's AI broker, set by
- *      Santai on the Santai Instance. Same Messages format; it ignores the model.
- *   4. None of these: `available` is false and every call throws `unavailable`.
+ *   3. None of these: `available` is false and every call throws `unavailable`.
  *
- * Request shape for providers 2 and 3:
- *   POST {base}/v1/messages, headers `x-api-key: <key or token>`,
+ * Request shape for provider 2:
+ *   POST {base}/v1/messages, headers `x-api-key: <key>`,
  *   `anthropic-version: 2023-06-01`, `content-type: application/json`.
- *   `max_tokens` at most AI_MAX_TOKENS (Santai's broker caps replies at 2,048).
+ *   `max_tokens` at most AI_MAX_TOKENS.
  *   Abort after AI_TIMEOUT_MS. `ilmu-v3.1` reasons by default, and reasoning
  *   counts toward max_tokens.
  *
@@ -92,15 +90,6 @@ export function createAiClient(env: Record<string, string | undefined>): AiClien
       apiKey: env.AI_API_KEY,
       model: env.AI_MODEL || "ilmu-v3.1",
       visionModel: env.AI_VISION_MODEL || "ilmu-glm-5.3-flash",
-    });
-  }
-  if (env.SANTAI_AI_BASE_URL && env.SANTAI_AI_TOKEN) {
-    // Santai's broker ignores the model, but the wire format needs one.
-    return createHttpAiClient({
-      baseUrl: env.SANTAI_AI_BASE_URL,
-      apiKey: env.SANTAI_AI_TOKEN,
-      model: "santai",
-      visionModel: "santai",
     });
   }
   return unavailableAiClient;

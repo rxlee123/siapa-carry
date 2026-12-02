@@ -45,6 +45,11 @@ describe("scaffold smoke tests", () => {
     expect(html).toContain(instance.name);
     expect(html).toContain('href="/style.css"');
     expect(html).toContain('src="/app.js"');
+    expect(html).toContain("data-theme-toggle");
+
+    const dark = await app.request("/", { headers: { Cookie: "theme=dark" } });
+    expect(dark.status).toBe(200);
+    expect(await dark.text()).toContain('<html data-theme="dark" lang="en">');
   });
 
   test("GET /healthz runs SELECT 1 and returns { ok: true }", async () => {

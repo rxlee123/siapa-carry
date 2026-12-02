@@ -1,14 +1,10 @@
-# Hackathon
+# Siapa Carry?
 
-One Product entered in two December 2026 hackathons, ILMUcode: Jom Bina and Santai Hack Week. It lets a student group split an assignment fairly and shows who did what. Its ILMU Entry is named "Siapa Carry?" and its Santai Entry "Who's Carrying?".
+Built for ILMUcode: Jom Bina (December 2026). Siapa Carry? lets a student group split an assignment fairly and shows who did what.
 
 ## Language
 
-### Competitions
-
-**Santai Hack Week**:
-Santai's open, online hackathon for things built on the Santai platform, judged on viral potential, practical functionality, and clarity and user experience.
-_Avoid_: Santai hackathon, Hack Week (alone)
+### Competition
 
 **Jom Bina**:
 YTL AI Labs' hackathon for Malaysian university students, requiring a build made with ILMUcode and used by a Real User.
@@ -17,20 +13,20 @@ _Avoid_: ILMU hackathon, ILMUcode hackathon
 ### The work
 
 **Product**:
-The single thing the Team builds and enters in both competitions.
-_Avoid_: project (a Santai container of bases), app, artifact, build
+Siapa Carry?, the web app the Team builds and enters in Jom Bina.
+_Avoid_: project, app, artifact, build
 
 **Entry**:
-The Product's submission to one competition, with that competition's required materials. There are two: the **Santai Entry** and the **ILMU Entry**.
+The Product's submission to Jom Bina, with its required materials.
 _Avoid_: submission, artifact
 
 **Instance**:
-One live copy of the Product, with its own address and its own Groups. There are two: the **Santai Instance**, which the Santai Entry points to, and the **ILMU Instance**, which the ILMU Entry points to.
+A live deployment of the Product, with its own address and its own Groups.
 _Avoid_: copy, deployment, site, port
 
 **Repo**:
-One of the Product's two GitHub repositories. The **ILMU Repo** is built first and judged by Jom Bina. The **Santai Repo** is a copy of it that carries the Santai name and changes.
-_Avoid_: codebase (Santai's word for a hosted base), project
+The Product's GitHub repository.
+_Avoid_: codebase, project
 
 ### People
 

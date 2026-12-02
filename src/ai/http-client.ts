@@ -1,10 +1,9 @@
 /**
  * The Anthropic-compatible Messages API provider (Ticket 05).
  *
- * Works against any server that speaks the Messages format: ILMU
- * (AI_BASE_URL/AI_API_KEY, model from AI_MODEL) and Santai's broker
- * (SANTAI_AI_BASE_URL/SANTAI_AI_TOKEN, which ignores the model). Uses `fetch`
- * only — no SDK — so tests inject a fake fetch.
+ * Works against any server that speaks the Messages format (such as ILMU via
+ * AI_BASE_URL / AI_API_KEY / AI_MODEL / AI_VISION_MODEL). Uses `fetch` only —
+ * no SDK — so tests inject a fake fetch.
  */
 import { AI_MAX_TOKENS, AI_TIMEOUT_MS, AiError, draftedTasksSchema, type AiClient, type DraftedTask, type DraftInput, type ImageMime } from "./index.ts";
 import { DRAFT_SYSTEM_PROMPT, READ_IMAGE_SYSTEM_PROMPT, draftUserPrompt } from "./prompts.ts";
@@ -23,9 +22,7 @@ type MessagesReply = {
 };
 
 /**
- * Builds the client for either provider. Callers wire the model settings:
- * ILMU reads AI_MODEL/AI_VISION_MODEL; Santai's broker ignores the model, so
- * any non-empty placeholder satisfies the wire format.
+ * Builds an Anthropic-compatible HTTP AI client using AI_MODEL and AI_VISION_MODEL.
  */
 export function createHttpAiClient(config: HttpAiConfig): AiClient {
   const doFetch = config.fetch ?? fetch;
