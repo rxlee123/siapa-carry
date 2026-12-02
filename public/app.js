@@ -205,77 +205,335 @@
     list.replaceChildren(...rows);
   }
 
-  function renderTasks(list, empty, tasks) {
-    const rows = tasks.map((task) => {
-      const row = document.createElement("li");
-      const title = document.createElement("strong");
-      title.textContent = task.title;
-      row.append(title);
-      if (task.description) {
-        const description = document.createElement("p");
-        description.textContent = task.description;
-        row.append(description);
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderEffort(page, effort) {
+    const bar = page.querySelector("[data-effort-bar]");
+    const legend = page.querySelector("[data-effort-legend]");
+    const svg = (tag) => document.createElementNS("http://www.w3.org/2000/svg", tag);
+    page.querySelector("[data-effort-total]").textContent = effort.totalLabel;
+    bar.toggleAttribute("hidden", effort.totalEffort === 0);
+    bar.replaceChildren(...effort.segments.map((segment) => {
+      const rect = svg("rect");
+      for (const [name, value] of Object.entries({ class: segment.className, x: segment.x, y: 0, width: segment.width, height: 20 })) {
+        rect.setAttribute(name, value);
       }
-      const status = document.createElement("small");
-      status.className = "muted";
-      status.textContent = list.dataset[task.status];
-      row.append(status);
+      const title = svg("title");
+      title.textContent = segment.label;
+      rect.append(title);
+      return rect;
+    }));
+    const entry = (name, label, color) => {
+      const item = element("li");
+      const swatch = element("span", `effort-swatch ${color}`);
+      swatch.setAttribute("aria-hidden", "true");
+      const description = element("div");
+      description.append(element("strong", null, name), element("span", null, label));
+      item.append(swatch, description);
+      return item;
+    };
+    legend.replaceChildren(
+      ...effort.members.map((member) => entry(member.displayName, member.label, `effort-color-${member.colorIndex}`)),
+      entry(legend.dataset.unclaimed, effort.unclaimedLabel, "effort-open"),
+    );
+  }
+
+  function renderEvents(page, events) {
+    const list = page.querySelector("[data-group-events]");
+    list.replaceChildren(...events.map((event) => {
+      const row = element("li");
+      const time = element("time", "muted", event.createdAt);
+      time.dateTime = event.createdAt;
+      time.dataset.localTime = "";
+      row.append(event.message, " · ", time);
       return row;
+    }));
+    page.querySelector("[data-events-empty]").hidden = events.length !== 0;
+    formatLocalTimes(list);
+  }
+
+  function taskButton(action, label, position) {
+    const button = element("button", "button button-secondary", label);
+    button.type = "button";
+    button.dataset.taskAction = action;
+    if (position !== undefined) button.dataset.position = position;
+    return button;
+  }
+
+  function renderTaskRow(row, task, index, length, isLeader, labels) {
+    const title = element("strong", null, task.title);
+    title.dataset.taskTitle = "";
+    const description = element("p", "task-description", task.description);
+    description.dataset.taskDescription = "";
+    const meta = element("div", "task-meta");
+    meta.append(element("small", "task-badge", task.effortLabel),
+      element("small", `task-badge task-status-${task.status}`, task.statusLabel), element("small", null, task.holderLabel));
+    const actions = element("div", "actions");
+    for (const action of task.actions) {
+      if (action !== "finish") actions.append(taskButton(action, labels[action]));
+    }
+    if (isLeader) {
+      actions.append(taskButton("edit", labels.edit), taskButton("assign", labels.assign));
+      if (index > 0) actions.append(taskButton("move", labels.moveUp, index - 1));
+      if (index < length - 1) actions.append(taskButton("move", labels.moveDown, index + 1));
+      actions.append(taskButton("delete", labels.delete));
+    }
+    row.dataset.taskId = task.id;
+    row.dataset.effort = task.effort;
+    row.dataset.status = task.status;
+    row.dataset.holder = task.holderMemberId ?? "";
+    // Keep the Evidence field (and its focus/value) in place while the Task can still be finished.
+    const existingForm = row.querySelector("[data-task-form=finish]");
+    const canFinish = task.actions.includes("finish");
+    if (!canFinish) existingForm?.remove();
+    for (const child of Array.from(row.children)) {
+      if (child !== existingForm) child.remove();
+    }
+    row.prepend(title, ...(task.description ? [description] : []), meta, ...(actions.childElementCount ? [actions] : []));
+    if (canFinish && !existingForm) {
+      const form = element("form", "task-finish");
+      form.method = "post";
+      form.dataset.taskForm = "finish";
+      const label = element("label", "field");
+      const input = element("input");
+      input.name = "evidenceUrl";
+      input.inputMode = "url";
+      input.maxLength = 500;
+      label.append(element("span", null, labels.evidence), input);
+      const submit = element("button", "button button-primary", labels.finish);
+      submit.type = "submit";
+      const feedback = element("p", "form-feedback");
+      feedback.dataset.taskFinishFeedback = "";
+      feedback.setAttribute("role", "status");
+      form.append(label, submit, feedback);
+      row.append(form);
+    }
+  }
+
+  function renderTasks(section, tasks, isLeader) {
+    const list = section.querySelector("[data-group-tasks]");
+    const rows = new Map(Array.from(list.children, (row) => [Number(row.dataset.taskId), row]));
+    const focused = document.activeElement;
+    tasks.forEach((task, index) => {
+      const row = rows.get(task.id) || element("li", "task-row");
+      rows.delete(task.id);
+      const data = JSON.stringify([task, index, tasks.length]);
+      if (row.dataset.rendered !== data) {
+        renderTaskRow(row, task, index, tasks.length, isLeader, section.dataset);
+        row.dataset.rendered = data;
+      }
+      if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
     });
-    list.replaceChildren(...rows);
-    empty.hidden = tasks.length !== 0;
+    for (const row of rows.values()) row.remove();
+    if (focused !== document.activeElement && list.contains(focused)) focused.focus({ preventScroll: true });
+    section.querySelector("[data-tasks-empty]").hidden = tasks.length !== 0;
+  }
+
+  function setupTaskControls(section, path, mutate) {
+    const labels = section.dataset;
+    const feedback = section.querySelector("[data-task-feedback]");
+    const notices = section.querySelector("[data-task-notices]");
+    const editors = new Map(Array.from(section.querySelectorAll("[data-task-editor]"), (form) => [form.dataset.taskEditor, form]));
+    let editor;
+    let opener;
+    const taskPath = (id) => "/api/tasks/" + encodeURIComponent(id);
+    const act = (id, action, body) => api("POST", `${taskPath(id)}/${action}`, body);
+
+    function offerUndo(id, action) {
+      const notice = element("div", "task-notice");
+      const message = element("span", null, action === "release" ? labels.released : labels.reopened);
+      message.setAttribute("role", "status");
+      const button = element("button", "button button-secondary", labels.undo);
+      button.type = "button";
+      const timer = window.setTimeout(() => notice.remove(), 5000);
+      button.addEventListener("click", () => void mutate(button, feedback, async () => {
+        window.clearTimeout(timer);
+        notice.remove();
+        await act(id, action === "release" ? "claim" : "finish");
+      }));
+      notice.append(message, button);
+      notices.append(notice);
+    }
+
+    function closeEditor(restoreFocus = false) {
+      if (!editor) return;
+      editor.hidden = true;
+      editor = undefined;
+      if (restoreFocus && opener?.isConnected) opener.focus();
+      opener = undefined;
+    }
+
+    function syncHolder(form) {
+      const open = form.elements.status.value === "open";
+      form.elements.holderMemberId.disabled = open;
+      form.elements.holderMemberId.required = !open;
+    }
+
+    function openEditor(mode, row, button) {
+      if (editor && !window.confirm(labels.discard)) return;
+      closeEditor();
+      editor = editors.get(mode);
+      opener = button;
+      editor.reset();
+      editor.dataset.taskId = row?.dataset.taskId ?? "";
+      editor.querySelector("[data-task-editor-feedback]").textContent = "";
+      if (row) editor.querySelector("[data-task-editor-title]").textContent = row.querySelector("[data-task-title]").textContent;
+      if (mode === "edit") {
+        editor.elements.title.value = row.querySelector("[data-task-title]").textContent;
+        editor.elements.description.value = row.querySelector("[data-task-description]")?.textContent ?? "";
+        editor.elements.effort.value = row.dataset.effort;
+      } else if (mode === "assign") {
+        editor.elements.status.value = row.dataset.status;
+        editor.elements.holderMemberId.value = row.dataset.holder;
+        syncHolder(editor);
+      }
+      editor.hidden = false;
+      (editor.elements.namedItem(mode === "assign" ? "status" : "title")).focus();
+    }
+
+    section.querySelectorAll("button[disabled]").forEach((button) => { button.disabled = false; });
+    section.addEventListener("click", (event) => {
+      if (event.target.closest("[data-task-cancel]")) {
+        closeEditor(true);
+        return;
+      }
+      const button = event.target.closest("[data-task-action]");
+      if (!button) return;
+      const action = button.dataset.taskAction;
+      const row = button.closest("[data-task-id]");
+      if (editors.has(action)) {
+        openEditor(action, row, button);
+        return;
+      }
+      if (action === "delete" && !window.confirm(labels.confirmDelete)) return;
+      const id = row.dataset.taskId;
+      void mutate(button, feedback, async () => {
+        if (action === "delete") {
+          await api("DELETE", taskPath(id));
+          if (editor?.dataset.taskId === id) closeEditor();
+        } else if (action === "move") {
+          await api("PATCH", taskPath(id), { position: Number(button.dataset.position) });
+        } else {
+          await act(id, action);
+          if (action === "release" || action === "reopen") offerUndo(id, action);
+        }
+      });
+    });
+
+    section.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const button = event.submitter || form.querySelector("button[type=submit]");
+      const body = Object.fromEntries(new FormData(form));
+      const mode = form.dataset.taskEditor;
+      if (mode) {
+        const id = form.dataset.taskId;
+        const formFeedback = form.querySelector("[data-task-editor-feedback]");
+        void mutate(button, formFeedback, async () => {
+          if (mode === "assign") {
+            await act(id, "assign", { status: body.status, holderMemberId: body.holderMemberId ? Number(body.holderMemberId) : null });
+          } else {
+            body.effort = Number(body.effort);
+            if (mode === "create") await api("POST", path + "/tasks", body);
+            else await api("PATCH", taskPath(id), body);
+          }
+          if (editor === form && editor.dataset.taskId === id) closeEditor(true);
+        });
+      } else if (form.dataset.taskForm === "finish") {
+        const id = form.closest("[data-task-id]").dataset.taskId;
+        const evidenceUrl = body.evidenceUrl.trim();
+        const formFeedback = form.querySelector("[data-task-finish-feedback]");
+        void mutate(button, formFeedback, () => act(id, "finish", evidenceUrl ? { evidenceUrl } : {}));
+      }
+    });
+
+    const assignment = editors.get("assign");
+    assignment?.elements.status.addEventListener("change", () => syncHolder(assignment));
+    return {
+      updateHolderOptions(members) {
+        if (!assignment) return;
+        const select = assignment.elements.holderMemberId;
+        const current = select.value;
+        const option = (value, text) => {
+          const node = element("option", null, text);
+          node.value = value;
+          return node;
+        };
+        select.replaceChildren(option("", select.dataset.noHolder), ...members.map((member) => option(member.id, member.displayName)));
+        select.value = current;
+        if (select.selectedIndex < 0) select.value = "";
+      },
+    };
   }
 
   function setupGroupPage(page) {
     const path = page.dataset.groupPage;
     const fallback = page.dataset.requestError;
     const members = page.querySelector("[data-group-members]");
-    const tasks = page.querySelector("[data-group-tasks]");
-    const tasksEmpty = page.querySelector("[data-tasks-empty]");
+    const taskSection = page.querySelector("[data-task-section]");
     const memberFeedback = page.querySelector("[data-member-feedback]");
-    let lastMembers;
-    let lastTasks;
+    const panels = new Map();
+    let refreshId = 0;
     let polling = false;
-    let removing = false;
+    let mutating = false;
 
-    async function refresh() {
-      if (document.visibilityState !== "visible" || polling || removing) return;
+    async function refresh(force = false) {
+      if (mutating || (!force && (document.visibilityState !== "visible" || polling))) return;
+      const id = ++refreshId;
       polling = true;
       try {
         const state = await api("GET", path + "/state");
-        if (removing) return;
+        if (id !== refreshId || mutating) return;
         const { viewer } = state;
         if (String(viewer.signedIn) !== page.dataset.signedIn ||
             String(viewer.isMember) !== page.dataset.isMember || String(viewer.isLeader) !== page.dataset.isLeader) {
           window.location.reload();
           return;
         }
-        const nextMembers = JSON.stringify(state.members);
-        const nextTasks = JSON.stringify(state.tasks);
-        if (nextMembers !== lastMembers) renderMembers(members, state.members, viewer.isLeader);
-        if (nextTasks !== lastTasks) renderTasks(tasks, tasksEmpty, state.tasks);
-        lastMembers = nextMembers;
-        lastTasks = nextTasks;
+        const update = (key, value, render) => {
+          const next = JSON.stringify(value);
+          if (panels.get(key) !== next) render();
+          panels.set(key, next);
+        };
+        update("members", state.members, () => {
+          renderMembers(members, state.members, viewer.isLeader);
+          taskControls.updateHolderOptions(state.members);
+        });
+        update("tasks", state.tasks, () => renderTasks(taskSection, state.tasks, viewer.isLeader));
+        update("effort", state.effort, () => renderEffort(page, state.effort));
+        update("events", state.events, () => renderEvents(page, state.events));
       } catch (error) {
-        if (error.status === 404) window.location.reload();
+        if (id === refreshId && !mutating && error.status === 404) window.location.reload();
       } finally {
-        polling = false;
+        if (id === refreshId) polling = false;
       }
     }
 
-    page.querySelectorAll("[data-remove-member]").forEach((button) => { button.disabled = false; });
-    members.addEventListener("click", async (event) => {
-      const button = event.target.closest("[data-remove-member]");
-      if (!button || removing) return;
-      removing = button.disabled = true;
-      memberFeedback.textContent = "";
+    async function mutate(button, feedback, run) {
+      if (mutating) return;
+      mutating = button.disabled = true;
+      feedback.textContent = "";
       try {
-        await api("DELETE", path + "/members/" + encodeURIComponent(button.dataset.removeMember));
-        window.location.reload();
+        await run();
       } catch (error) {
-        showError(memberFeedback, error, fallback);
-        removing = button.disabled = false;
+        showError(feedback, error, fallback);
+      } finally {
+        mutating = button.disabled = false;
+        // Supersede any poll started before the mutation, even after a conflict.
+        void refresh(true);
       }
+    }
+
+    const taskControls = setupTaskControls(taskSection, path, mutate);
+    page.querySelectorAll("[data-remove-member]").forEach((button) => { button.disabled = false; });
+    members.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-remove-member]");
+      if (button) void mutate(button, memberFeedback, () => api("DELETE", path + "/members/" + encodeURIComponent(button.dataset.removeMember)));
     });
 
     const join = page.querySelector("[data-group-join]");
@@ -332,7 +590,7 @@
 
     setupBriefToggle(page);
     window.setInterval(refresh, 10_000);
-    document.addEventListener("visibilitychange", refresh);
+    document.addEventListener("visibilitychange", () => refresh());
   }
 
   window.siapaCarry = { api, formatLocalTimes };

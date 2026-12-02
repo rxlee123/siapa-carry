@@ -298,7 +298,9 @@ describe("Groups", () => {
       expect(task).toMatchObject({ status: "open", holderMemberId: null, doneAt: null, evidenceUrl: null, updatedAt: now });
     }
     expect(data.tasks[3]).toMatchObject({ status: "claimed", holderMemberId: leaderId, updatedAt: old });
-    expect(data.events.map((event) => event.kind)).toEqual(["member_removed", "group_updated", "member_joined", "group_created"]);
+    expect(data.events.map((event) => event.kind)).toEqual([
+      "member_removed", "task_released", "task_released", "task_released", "group_updated", "member_joined", "group_created",
+    ]);
     expect(testApp.db.query("SELECT removed_at FROM members WHERE id = ?").get(memberId)).toEqual({ removed_at: now });
 
     testApp.advanceMs(1_000);

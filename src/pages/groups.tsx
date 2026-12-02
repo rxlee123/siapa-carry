@@ -2,6 +2,7 @@ import type { Account } from "../auth/accounts.ts";
 import type { GroupFields, GroupState } from "../groups/store.ts";
 import type { Locale, Translate } from "../types.ts";
 import { Layout } from "./layout.tsx";
+import { EffortBar, GroupTasks } from "./tasks.tsx";
 
 type PageProps = { locale: Locale; t: Translate; account: Account | null };
 
@@ -49,12 +50,9 @@ export function NewGroupPage({ locale, t, account }: PageProps) {
 }
 
 export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & { state: GroupState; groupUrl: string }) {
-  const { group, members, tasks, events, viewer } = state;
+  const { group, members, tasks, effort, events, viewer } = state;
   const path = "/g/" + group.id;
   const apiPath = "/api/groups/" + group.id;
-  const taskStatuses = {
-    open: t("task.open"), proposed: t("task.proposed"), claimed: t("task.claimed"), done: t("task.done"),
-  };
   return (
     <Layout locale={locale} t={t} account={account} title={group.title}>
       <div class="group-page" data-group-page={apiPath} data-request-error={t("error.internal")}
@@ -117,26 +115,13 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
           <p class="form-feedback" role="status" data-member-feedback />
         </section>
 
-        <section class="card">
-          <h2>{t("group.tasks")}</h2>
-          <p class="muted" data-tasks-empty hidden={tasks.length !== 0}>{t("group.no_tasks")}</p>
-          <ul class="group-list" data-group-tasks
-            data-open={taskStatuses.open} data-proposed={taskStatuses.proposed}
-            data-claimed={taskStatuses.claimed} data-done={taskStatuses.done}>
-            {tasks.map((task) => (
-              <li key={task.id}>
-                <strong>{task.title}</strong>
-                {task.description && <p>{task.description}</p>}
-                <small class="muted">{taskStatuses[task.status]}</small>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <EffortBar effort={effort} t={t} />
+        <GroupTasks tasks={tasks} viewer={viewer} members={members} t={t} />
 
         <section class="card">
           <h2>{t("group.change_log")}</h2>
-          {events.length === 0 && <p class="muted">{t("group.no_events")}</p>}
-          <ol class="group-list">
+          <p class="muted" data-events-empty hidden={events.length > 0}>{t("group.no_events")}</p>
+          <ol class="group-list" data-group-events>
             {events.map((event) => (
               <li key={event.id}>
                 {event.message}{" · "}<time class="muted" datetime={event.createdAt} data-local-time>{event.createdAt}</time>

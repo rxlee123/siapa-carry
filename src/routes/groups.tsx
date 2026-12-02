@@ -1,9 +1,10 @@
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import { z } from "zod";
 import { redirectToLogin, requireAccount } from "../auth/session.ts";
 import { getGroup, groupNotFound, logGroupEvent, readGroupState, requireGroupLeader } from "../groups/store.ts";
+import { returnMemberTasksToOpen } from "../groups/tasks.ts";
 import { ApiError } from "../http/errors.ts";
-import { intParam, readJson } from "../http/validate.ts";
+import { intParam, readJson, requireJson } from "../http/validate.ts";
 import { randomToken } from "../ids.ts";
 import { GroupPage, NewGroupPage } from "../pages/groups.tsx";
 import type { AppEnv } from "../types.ts";
@@ -18,11 +19,6 @@ const fields = z.object({
 const newGroupSchema = fields.extend({ brief: fields.shape.brief.default("") });
 const updateGroupSchema = fields.partial().refine((fields) => Object.keys(fields).length > 0);
 const confirmationSchema = z.object({ confirmTitle: z.unknown().optional() });
-
-function expectJson(c: Context<AppEnv>) {
-  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
-  if (type !== "application/json") throw new ApiError(415, "bad_content_type", "error.bad_content_type");
-}
 
 export const groupRoutes = new Hono<AppEnv>();
 
@@ -46,7 +42,7 @@ groupRoutes.get("/api/groups/:id/state", (c) => {
 
 groupRoutes.post("/api/groups", async (c) => {
   const { id: accountId } = requireAccount(c);
-  expectJson(c);
+  requireJson(c);
   const fields = await readJson(c, newGroupSchema);
   const { db, now } = c.var.deps;
   const id = randomToken(16);
@@ -100,7 +96,7 @@ groupRoutes.patch("/api/groups/:id", async (c) => {
   const { db, now } = c.var.deps;
   const id = c.req.param("id");
   requireGroupLeader(db, id, accountId);
-  expectJson(c);
+  requireJson(c);
   const patch = await readJson(c, updateGroupSchema);
   db.transaction(() => {
     const { group, leaderId } = requireGroupLeader(db, id, accountId);
@@ -129,11 +125,7 @@ groupRoutes.delete("/api/groups/:id/members/:memberId", (c) => {
 
     const timestamp = now().toISOString();
     db.query("UPDATE members SET removed_at = $now WHERE id = $memberId").run({ now: timestamp, memberId });
-    db.query(
-      `UPDATE tasks SET status = 'open', holder_member_id = NULL, done_at = NULL,
-                       evidence_url = NULL, updated_at = $now
-       WHERE group_id = $id AND holder_member_id = $memberId`,
-    ).run({ id, memberId, now: timestamp });
+    returnMemberTasksToOpen(db, id, memberId, leaderId, timestamp);
     logGroupEvent(db, id, leaderId, "member_removed", timestamp, JSON.stringify({ memberId }));
   }).immediate();
   return c.json({ ok: true });
@@ -144,7 +136,7 @@ groupRoutes.delete("/api/groups/:id", async (c) => {
   const { db } = c.var.deps;
   const id = c.req.param("id");
   requireGroupLeader(db, id, accountId);
-  expectJson(c);
+  requireJson(c);
   const { confirmTitle } = await readJson(c, confirmationSchema);
   db.transaction(() => {
     const { group } = requireGroupLeader(db, id, accountId);

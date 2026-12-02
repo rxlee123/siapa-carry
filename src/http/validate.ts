@@ -3,11 +3,18 @@ import type { z } from "zod";
 import { ApiError } from "./errors.ts";
 import type { AppEnv } from "../types.ts";
 
+export function requireJson(c: Context<AppEnv>) {
+  const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
+  if (type !== "application/json") throw new ApiError(415, "bad_content_type", "error.bad_content_type");
+}
+
 /**
  * Parses the JSON body against `schema`. Throws ApiError 400:
  * `bad_request` when the body isn't JSON, `invalid` when a field is wrong.
  */
-export async function readJson<S extends z.ZodType>(c: Context<AppEnv>, schema: S): Promise<z.infer<S>> {
+export async function readJson<S extends z.ZodType>(
+  c: Context<AppEnv>, schema: S, fieldKeys?: Record<string, string>,
+): Promise<z.infer<S>> {
   let body: unknown;
   try {
     body = await c.req.json();
@@ -17,7 +24,9 @@ export async function readJson<S extends z.ZodType>(c: Context<AppEnv>, schema: 
   const result = schema.safeParse(body);
   if (!result.success) {
     const field = result.error.issues[0]?.path.join(".") || "body";
-    throw new ApiError(400, "invalid", "error.invalid_field", { field });
+    const fieldKey = fieldKeys && Object.hasOwn(fieldKeys, field) ? fieldKeys[field] : undefined;
+    if (fieldKeys && !fieldKey) throw new ApiError(400, "invalid", "error.bad_request");
+    throw new ApiError(400, "invalid", "error.invalid_field", { field: fieldKey ? c.var.t(fieldKey) : field });
   }
   return result.data;
 }

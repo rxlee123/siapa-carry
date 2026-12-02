@@ -2,6 +2,8 @@ import type { Database } from "bun:sqlite";
 import { ApiError } from "../http/errors.ts";
 import { GROUP_ID_PATTERN } from "../ids.ts";
 import type { Translate } from "../types.ts";
+import { summarizeEffort } from "./effort.ts";
+import { availableTaskActions, listTasks, type Task } from "./tasks.ts";
 
 export type GroupFields = { title: string; dueDate: string; brief: string };
 type GroupRow = GroupFields & { id: string; isSample: 0 | 1 };
@@ -13,24 +15,13 @@ type MemberRow = {
   role: "leader" | "member";
   joinedAt: string;
 };
-type TaskRow = {
-  id: number;
-  position: number;
-  title: string;
-  description: string;
-  effort: number;
-  status: "open" | "proposed" | "claimed" | "done";
-  holderMemberId: number | null;
-  evidenceUrl: string | null;
-  doneAt: string | null;
-  updatedAt: string;
-};
 type EventRow = {
   id: number;
   memberId: number | null;
   taskId: number | null;
   displayName: string | null;
   kind: string;
+  detail: string;
   createdAt: string;
 };
 type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed";
@@ -80,32 +71,43 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
               m.role, m.joined_at AS joinedAt
        FROM members m LEFT JOIN accounts a ON a.id = m.account_id
        WHERE m.group_id = $id AND m.removed_at IS NULL
-       ORDER BY m.role = 'leader' DESC, m.joined_at, m.id`,
+       ORDER BY m.joined_at, m.id`,
     ).all({ id });
     const member = accountId === null ? undefined : rows.find((row) => row.accountId === accountId);
     const members = rows.map((row) => ({
       id: row.id, displayName: row.displayName ?? t("group.former_member"), role: row.role, joinedAt: row.joinedAt,
     }));
-    const tasks = db.query<TaskRow, { id: string }>(
-      `SELECT id, position, title, description, effort, status, holder_member_id AS holderMemberId,
-              evidence_url AS evidenceUrl, done_at AS doneAt, updated_at AS updatedAt
-       FROM tasks WHERE group_id = $id ORDER BY position, id`,
-    ).all({ id });
+    const byId = new Map(members.map((member) => [member.id, member.displayName]));
+    const holderLabel = (id: number | null) => id === null ? t("task.no_holder") :
+      t("task.holder", { member: byId.get(id) ?? t("group.former_member") });
+    const tasks = listTasks(db, id).map((task) => ({
+      ...task,
+      actions: availableTaskActions(task, member?.id ?? null),
+      effortLabel: t("task.effort_points", { points: task.effort }),
+      statusLabel: t(`task.${task.status}`),
+      holderLabel: holderLabel(task.holderMemberId),
+    }));
+    const effort = summarizeEffort(tasks, members, t);
     const events = db.query<EventRow, { id: string }>(
-      `SELECT e.id, e.kind, e.member_id AS memberId, e.task_id AS taskId, e.created_at AS createdAt,
+      `SELECT e.id, e.kind, e.member_id AS memberId, e.task_id AS taskId, e.created_at AS createdAt, e.detail,
               COALESCE(a.display_name, m.sample_name) AS displayName
        FROM events e LEFT JOIN members m ON m.id = e.member_id LEFT JOIN accounts a ON a.id = m.account_id
-       WHERE e.group_id = $id ORDER BY e.id DESC`,
-    ).all({ id }).map(({ displayName, ...event }) => ({
-      ...event,
-      message: t(eventKeys.get(event.kind) ?? "event.changed", { member: displayName ?? t("group.former_member") }),
-    }));
+       WHERE e.group_id = $id ORDER BY e.id DESC LIMIT 20`,
+    ).all({ id }).map(({ displayName, detail: json, ...event }) => {
+      const detail = JSON.parse(json) as { before?: Task | null; after?: Task | null };
+      const task = detail.after ?? detail.before;
+      const vars = { member: displayName ?? t("group.former_member") };
+      const message = event.kind.startsWith("task_") && task
+        ? t(`event.${event.kind}`, { ...vars, task: task.title, status: t(`task.${task.status}`), holder: holderLabel(task.holderMemberId) })
+        : t(eventKeys.get(event.kind) ?? "event.changed", vars);
+      return { ...event, detail, message };
+    });
     const viewer = {
       signedIn: accountId !== null,
       isMember: member !== undefined,
       isLeader: member?.role === "leader",
       memberId: member?.id ?? null,
     };
-    return { group, members, tasks, events, viewer };
+    return { group, members, tasks, effort, events, viewer };
   })();
 }

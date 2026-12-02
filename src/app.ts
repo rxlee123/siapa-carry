@@ -12,6 +12,7 @@ import { groupRoutes } from "./routes/groups.tsx";
 import { healthzRoute } from "./routes/healthz.ts";
 import { landingRoute } from "./routes/landing.tsx";
 import { meRoute } from "./routes/me.tsx";
+import { taskRoutes } from "./routes/tasks.ts";
 import type { AppEnv, Deps } from "./types.ts";
 
 const PUBLIC_DIR = join(import.meta.dir, "..", "public");
@@ -40,6 +41,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route("/", meRoute);
   app.route("/", createBriefRoutes());
   app.route("/", groupRoutes);
+  app.route("/", taskRoutes);
 
   app.onError(errorHandler(renderErrorPage));
   app.notFound(notFoundHandler(renderErrorPage));
