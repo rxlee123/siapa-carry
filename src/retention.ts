@@ -17,15 +17,23 @@ export function runRetentionCleanup(db: Database, now: Date): RetentionStats {
   const sampleCutoffIso = new Date(now.getTime() - DAY_MS).toISOString();
   const aiCallsCutoffIso = new Date(now.getTime() - 2 * DAY_MS).toISOString();
 
-  return db.transaction(() => ({
-    groups: db.query("DELETE FROM groups WHERE is_sample = 0 AND due_date < $cutoffDate")
-      .run({ $cutoffDate: cutoffDate }).changes,
-    sampleGroups: db.query("DELETE FROM groups WHERE is_sample = 1 AND created_at < $sampleCutoffIso")
-      .run({ $sampleCutoffIso: sampleCutoffIso }).changes,
-    sessions: db.query("DELETE FROM sessions WHERE expires_at <= $nowIso").run({ $nowIso: nowIso }).changes,
-    aiCalls: db.query("DELETE FROM ai_calls WHERE created_at < $aiCallsCutoffIso")
-      .run({ $aiCallsCutoffIso: aiCallsCutoffIso }).changes,
-  })).immediate();
+  return db.transaction(() => {
+    // Cascade deletes also count toward `changes`, so measure the rows this
+    // table actually lost instead of trusting the DELETE's return value.
+    const deleteAndCount = (sql: string, params: Record<string, string>): number => {
+      const table = /^DELETE FROM (\w+)/.exec(sql)![1];
+      const before = db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM ${table}`).get()!.count;
+      db.query(sql).run(params);
+      const after = db.query<{ count: number }, []>(`SELECT COUNT(*) AS count FROM ${table}`).get()!.count;
+      return before - after;
+    };
+    return {
+      groups: deleteAndCount("DELETE FROM groups WHERE is_sample = 0 AND due_date < $cutoffDate", { cutoffDate }),
+      sampleGroups: deleteAndCount("DELETE FROM groups WHERE is_sample = 1 AND created_at < $sampleCutoffIso", { sampleCutoffIso }),
+      sessions: deleteAndCount("DELETE FROM sessions WHERE expires_at <= $nowIso", { nowIso }),
+      aiCalls: deleteAndCount("DELETE FROM ai_calls WHERE created_at < $aiCallsCutoffIso", { aiCallsCutoffIso }),
+    };
+  }).immediate();
 }
 
 export function startRetentionSchedule(db: Database, now: () => Date = () => new Date()): { stop: () => void } {
