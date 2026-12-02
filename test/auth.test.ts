@@ -106,6 +106,18 @@ describe("dev sign-in and sessions", () => {
     expect(testApp.db.query("SELECT token_hash FROM sessions").all()).toEqual([]);
   });
 
+  test("the browser can request JSON from dev sign-in and return to the requested page", async () => {
+    const { app, deps } = setup();
+    const res = await app.request("/auth/dev", {
+      method: "POST",
+      headers: { ...jsonHeaders, Origin: deps.config.publicOrigin },
+      body: JSON.stringify({ displayName: "Aina", next: "/new", redirect: false }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ next: "/new" });
+    expect(res.headers.getSetCookie()).toHaveLength(1);
+  });
+
   test("returns 404 and hides the form when DEV_LOGIN is unset", async () => {
     const testApp = setup({ DEV_LOGIN: undefined });
     const res = await devRequest(testApp, { displayName: "Aina" });

@@ -1,0 +1,111 @@
+import type { Database } from "bun:sqlite";
+import { ApiError } from "../http/errors.ts";
+import { GROUP_ID_PATTERN } from "../ids.ts";
+import type { Translate } from "../types.ts";
+
+export type GroupFields = { title: string; dueDate: string; brief: string };
+type GroupRow = GroupFields & { id: string; isSample: 0 | 1 };
+export type Group = GroupFields & { id: string; isSample: boolean };
+type MemberRow = {
+  id: number;
+  accountId: number | null;
+  displayName: string | null;
+  role: "leader" | "member";
+  joinedAt: string;
+};
+type TaskRow = {
+  id: number;
+  position: number;
+  title: string;
+  description: string;
+  effort: number;
+  status: "open" | "proposed" | "claimed" | "done";
+  holderMemberId: number | null;
+  evidenceUrl: string | null;
+  doneAt: string | null;
+  updatedAt: string;
+};
+type EventRow = {
+  id: number;
+  memberId: number | null;
+  taskId: number | null;
+  displayName: string | null;
+  kind: string;
+  createdAt: string;
+};
+type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed";
+
+export function groupNotFound(): ApiError {
+  return new ApiError(404, "not_found", "error.not_found");
+}
+
+export function getGroup(db: Database, id: string): Group {
+  if (!GROUP_ID_PATTERN.test(id)) throw groupNotFound();
+  const row = db.query<GroupRow, { id: string }>(
+    "SELECT id, title, brief, due_date AS dueDate, is_sample AS isSample FROM groups WHERE id = $id",
+  ).get({ id });
+  if (!row) throw groupNotFound();
+  return { ...row, isSample: row.isSample === 1 };
+}
+
+export function requireGroupLeader(db: Database, groupId: string, accountId: number) {
+  const group = getGroup(db, groupId);
+  const leader = db.query<{ id: number }, { groupId: string; accountId: number }>(
+    "SELECT id FROM members WHERE group_id = $groupId AND account_id = $accountId AND role = 'leader' AND removed_at IS NULL",
+  ).get({ groupId, accountId });
+  if (!leader) throw new ApiError(403, "leader_only", "error.leader_only");
+  return { group, leaderId: leader.id };
+}
+
+export function logGroupEvent(db: Database, groupId: string, memberId: number, kind: GroupEventKind, now: string, detail = "{}") {
+  db.query(
+    "INSERT INTO events (group_id, member_id, kind, detail, created_at) VALUES ($groupId, $memberId, $kind, $detail, $now)",
+  ).run({ groupId, memberId, kind, detail, now });
+}
+
+const eventKeys = new Map<string, string>([
+  ["group_created", "event.group_created"],
+  ["member_joined", "event.member_joined"],
+  ["group_updated", "event.group_updated"],
+  ["member_removed", "event.member_removed"],
+]);
+
+export type GroupState = ReturnType<typeof readGroupState>;
+
+export function readGroupState(db: Database, id: string, accountId: number | null, t: Translate) {
+  return db.transaction(() => {
+    const group = getGroup(db, id);
+    const rows = db.query<MemberRow, { id: string }>(
+      `SELECT m.id, m.account_id AS accountId, COALESCE(a.display_name, m.sample_name) AS displayName,
+              m.role, m.joined_at AS joinedAt
+       FROM members m LEFT JOIN accounts a ON a.id = m.account_id
+       WHERE m.group_id = $id AND m.removed_at IS NULL
+       ORDER BY m.role = 'leader' DESC, m.joined_at, m.id`,
+    ).all({ id });
+    const member = accountId === null ? undefined : rows.find((row) => row.accountId === accountId);
+    const members = rows.map((row) => ({
+      id: row.id, displayName: row.displayName ?? t("group.former_member"), role: row.role, joinedAt: row.joinedAt,
+    }));
+    const tasks = db.query<TaskRow, { id: string }>(
+      `SELECT id, position, title, description, effort, status, holder_member_id AS holderMemberId,
+              evidence_url AS evidenceUrl, done_at AS doneAt, updated_at AS updatedAt
+       FROM tasks WHERE group_id = $id ORDER BY position, id`,
+    ).all({ id });
+    const events = db.query<EventRow, { id: string }>(
+      `SELECT e.id, e.kind, e.member_id AS memberId, e.task_id AS taskId, e.created_at AS createdAt,
+              COALESCE(a.display_name, m.sample_name) AS displayName
+       FROM events e LEFT JOIN members m ON m.id = e.member_id LEFT JOIN accounts a ON a.id = m.account_id
+       WHERE e.group_id = $id ORDER BY e.id DESC`,
+    ).all({ id }).map(({ displayName, ...event }) => ({
+      ...event,
+      message: t(eventKeys.get(event.kind) ?? "event.changed", { member: displayName ?? t("group.former_member") }),
+    }));
+    const viewer = {
+      signedIn: accountId !== null,
+      isMember: member !== undefined,
+      isLeader: member?.role === "leader",
+      memberId: member?.id ?? null,
+    };
+    return { group, members, tasks, events, viewer };
+  })();
+}

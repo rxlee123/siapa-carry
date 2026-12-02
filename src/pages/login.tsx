@@ -39,13 +39,14 @@ export function LoginPage({ locale, t, account, providers, devLogin, failed, nex
         </section>
 
         {devLogin && (
-          <form class="card" method="post" action="/auth/dev">
+          <form class="card" method="post" action="/auth/dev" data-dev-login data-request-error={t("error.internal")}>
             {next && <input type="hidden" name="next" value={next} />}
             <div class="field">
               <label for="dev-name">{t("account.display_name")}</label>
               <input id="dev-name" name="displayName" type="text" autocomplete="given-name" required />
             </div>
             <button class="button button-primary" type="submit">{t("login.dev")}</button>
+            <p class="form-feedback" role="status" data-dev-login-feedback />
           </form>
         )}
       </div>

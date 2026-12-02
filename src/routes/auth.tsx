@@ -87,7 +87,8 @@ export function createAuthRoutes() {
 
     const account = findOrCreateAccount(deps, { provider: "dev", subject: displayName, displayName });
     startSession(c, account.id);
-    return c.redirect(safeReturnPath(body?.next), 303);
+    const next = safeReturnPath(body?.next);
+    return body?.redirect === false ? c.json({ next }) : c.redirect(next, 303);
   });
 
   routes.post("/auth/logout", (c) => {
@@ -101,7 +102,7 @@ export function createAuthRoutes() {
 async function readDevBody(c: Context<AppEnv>) {
   const type = c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase();
   try {
-    if (type === "application/json") return await c.req.json<{ displayName?: unknown; next?: unknown } | null>();
+    if (type === "application/json") return await c.req.json<{ displayName?: unknown; next?: unknown; redirect?: unknown } | null>();
     return await c.req.parseBody();
   } catch {
     throw new ApiError(400, "bad_request", "error.bad_request");

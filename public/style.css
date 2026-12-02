@@ -376,3 +376,79 @@ a:hover {
     border-color: #cbd5e1;
   }
 }
+
+.group-page {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-page h1,
+.group-page h2 {
+  margin: 0 0 8px;
+}
+
+.group-page h2,
+.group-page summary {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.group-page summary {
+  cursor: pointer;
+}
+
+.group-page details form {
+  margin-top: 16px;
+}
+
+.group-page textarea {
+  resize: vertical;
+}
+
+.group-page [hidden] {
+  display: none;
+}
+
+.brief-text {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.brief-text.is-collapsed {
+  max-height: 9em;
+  overflow: hidden;
+}
+
+.brief-toggle {
+  margin-top: 12px;
+}
+
+.group-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-list p {
+  margin: 4px 0;
+}
+
+.member-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.member-role {
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  border-radius: var(--radius);
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+}

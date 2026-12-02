@@ -7,6 +7,8 @@ import { requestGuard, requestLogger, securityHeaders } from "./http/security.ts
 import { i18nMiddleware } from "./i18n.ts";
 import { renderErrorPage } from "./pages/error.tsx";
 import { createAuthRoutes } from "./routes/auth.tsx";
+import { createBriefRoutes } from "./routes/briefs.ts";
+import { groupRoutes } from "./routes/groups.tsx";
 import { healthzRoute } from "./routes/healthz.ts";
 import { landingRoute } from "./routes/landing.tsx";
 import { meRoute } from "./routes/me.tsx";
@@ -36,6 +38,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route("/", landingRoute);
   app.route("/", createAuthRoutes());
   app.route("/", meRoute);
+  app.route("/", createBriefRoutes());
+  app.route("/", groupRoutes);
 
   app.onError(errorHandler(renderErrorPage));
   app.notFound(notFoundHandler(renderErrorPage));

@@ -1,0 +1,174 @@
+import type { Account } from "../auth/accounts.ts";
+import type { GroupFields, GroupState } from "../groups/store.ts";
+import type { Locale, Translate } from "../types.ts";
+import { Layout } from "./layout.tsx";
+
+type PageProps = { locale: Locale; t: Translate; account: Account | null };
+
+function GroupFieldsForm({ t, group }: { t: Translate; group?: GroupFields }) {
+  return (
+    <>
+      <div class="field">
+        <label for="group-title">{t("group.title")}</label>
+        <input id="group-title" type="text" name="title" value={group?.title} maxlength={80} required />
+      </div>
+      <div class="field">
+        <label for="group-due-date">{t("group.due_date")}</label>
+        <input id="group-due-date" type="date" name="dueDate" value={group?.dueDate} max="9999-12-31" required />
+      </div>
+      <div class="field">
+        <label for="group-brief">{t("group.brief")}</label>
+        <textarea id="group-brief" name="brief" rows={8} maxlength={20000}>{group?.brief ?? ""}</textarea>
+      </div>
+      <div class="field">
+        <input type="file" accept=".pdf,.docx" data-brief-file hidden />
+        <div class="actions">
+          <button type="button" class="button button-secondary" data-brief-upload disabled>{t("brief.upload")}</button>
+        </div>
+        <p class="form-feedback" role="status" data-brief-feedback data-truncated={t("brief.truncated")} />
+      </div>
+    </>
+  );
+}
+
+export function NewGroupPage({ locale, t, account }: PageProps) {
+  const title = t("landing.start");
+  return (
+    <Layout locale={locale} t={t} account={account} title={title}>
+      <div class="group-page">
+        <h1>{title}</h1>
+        <noscript><p class="alert">{t("group.javascript_required")}</p></noscript>
+        <form class="card" method="post" action="/api/groups" data-group-form="create" data-request-error={t("error.internal")}>
+          <GroupFieldsForm t={t} />
+          <button class="button button-primary" type="submit" disabled>{t("group.create")}</button>
+          <p class="form-feedback" role="status" data-group-form-feedback />
+        </form>
+      </div>
+    </Layout>
+  );
+}
+
+export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & { state: GroupState; groupUrl: string }) {
+  const { group, members, tasks, events, viewer } = state;
+  const path = "/g/" + group.id;
+  const apiPath = "/api/groups/" + group.id;
+  const taskStatuses = {
+    open: t("task.open"), proposed: t("task.proposed"), claimed: t("task.claimed"), done: t("task.done"),
+  };
+  return (
+    <Layout locale={locale} t={t} account={account} title={group.title}>
+      <div class="group-page" data-group-page={apiPath} data-request-error={t("error.internal")}
+        data-signed-in={String(viewer.signedIn)} data-is-member={String(viewer.isMember)} data-is-leader={String(viewer.isLeader)}>
+        <header>
+          {group.isSample && <p class="muted">{t("group.sample")}</p>}
+          <h1>{group.title}</h1>
+          <p>{t("group.due_date")}{" · "}<time datetime={group.dueDate}>{group.dueDate}</time></p>
+          {!viewer.signedIn && !group.isSample && (
+            <a class="button button-primary" href={"/login?next=" + path}>{t("group.sign_in_to_join")}</a>
+          )}
+          {viewer.signedIn && !viewer.isMember && !group.isSample && (
+            <button type="button" class="button button-primary" data-group-join disabled>
+              {t("group.join")}
+            </button>
+          )}
+          <p class="form-feedback" role="status" data-group-feedback />
+        </header>
+
+        <section class="card">
+          <div class="field">
+            <label for="group-link">{t("group.link")}</label>
+            <input id="group-link" type="url" value={groupUrl} readonly data-group-link />
+          </div>
+          <button type="button" class="button button-secondary" data-copy-link disabled
+            data-copied={t("group.link_copied")} data-copy-manually={t("group.copy_manually")}>
+            {t("group.copy_link")}
+          </button>
+          <p class="form-feedback" role="status" data-copy-feedback />
+        </section>
+
+        <section class="card">
+          <h2>{t("group.brief")}</h2>
+          {group.brief ? (
+            <>
+              <div id="brief-text" class="brief-text" data-brief-text>{group.brief}</div>
+              <button type="button" class="button button-secondary brief-toggle" hidden data-brief-toggle
+                aria-controls="brief-text" aria-expanded="false"
+                data-show-more={t("brief.show_more")} data-show-less={t("brief.show_less")}>
+                {t("brief.show_more")}
+              </button>
+            </>
+          ) : <p class="muted">{t("brief.empty")}</p>}
+        </section>
+
+        <section class="card">
+          <h2>{t("group.members")}</h2>
+          <ul class="group-list" data-group-members data-leader={t("group.leader")} data-remove={t("group.remove_member")}>
+            {members.map((member) => (
+              <li class="member-row" key={member.id}>
+                <span>{member.displayName}{member.role === "leader" && <small class="member-role">{t("group.leader")}</small>}</span>
+                {viewer.isLeader && member.role !== "leader" && (
+                  <button type="button" class="button button-secondary" data-remove-member={member.id} disabled>
+                    {t("group.remove_member")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p class="form-feedback" role="status" data-member-feedback />
+        </section>
+
+        <section class="card">
+          <h2>{t("group.tasks")}</h2>
+          <p class="muted" data-tasks-empty hidden={tasks.length !== 0}>{t("group.no_tasks")}</p>
+          <ul class="group-list" data-group-tasks
+            data-open={taskStatuses.open} data-proposed={taskStatuses.proposed}
+            data-claimed={taskStatuses.claimed} data-done={taskStatuses.done}>
+            {tasks.map((task) => (
+              <li key={task.id}>
+                <strong>{task.title}</strong>
+                {task.description && <p>{task.description}</p>}
+                <small class="muted">{taskStatuses[task.status]}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section class="card">
+          <h2>{t("group.change_log")}</h2>
+          {events.length === 0 && <p class="muted">{t("group.no_events")}</p>}
+          <ol class="group-list">
+            {events.map((event) => (
+              <li key={event.id}>
+                {event.message}{" · "}<time class="muted" datetime={event.createdAt} data-local-time>{event.createdAt}</time>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {viewer.isLeader && (
+          <>
+            <details class="card">
+              <summary>{t("group.edit")}</summary>
+              <form method="post" action={apiPath} data-group-form="edit" data-request-error={t("error.internal")}>
+                <GroupFieldsForm t={t} group={group} />
+                <button class="button button-primary" type="submit" disabled>{t("group.save")}</button>
+                <p class="form-feedback" role="status" data-group-form-feedback />
+              </form>
+            </details>
+            <details class="card">
+              <summary>{t("group.delete")}</summary>
+              <form method="post" action={apiPath} data-group-delete>
+                <div class="field">
+                  <label for="confirm-title">{t("group.confirm_title", { title: group.title })}</label>
+                  <input id="confirm-title" type="text" name="confirmTitle" autocomplete="off" required />
+                </div>
+                <button type="submit" class="button button-danger" disabled>{t("group.delete")}</button>
+                <p class="form-feedback" role="status" data-delete-feedback />
+              </form>
+            </details>
+          </>
+        )}
+      </div>
+    </Layout>
+  );
+}
