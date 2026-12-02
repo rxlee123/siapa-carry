@@ -49,7 +49,7 @@ splitRoutes.post("/api/groups/:id/split", (c) => {
     );
     for (const proposal of proposals) propose.run({ groupId, ...proposal, now: timestamp });
     logGroupEvent(db, groupId, leaderId, "split", timestamp, JSON.stringify({ proposedCount: proposals.length, totals }));
-    return { proposals, totals, state: readGroupState(db, groupId, accountId, c.var.t) };
+    return { proposals, totals, state: readGroupState(db, groupId, accountId, c.var.t, c.var.deps.ai.available) };
   }).immediate();
   return c.json(result);
 });

@@ -382,6 +382,10 @@
     }
 
     function openEditor(mode, row, button) {
+      if (mode === "create" && editor && editor === editors.get(mode)) {
+        editor.elements.namedItem("title").focus();
+        return;
+      }
       if (editor && !window.confirm(labels.discard)) return;
       closeEditor();
       editor = editors.get(mode);
@@ -404,6 +408,12 @@
     }
 
     section.querySelectorAll("button[disabled]").forEach((button) => { button.disabled = false; });
+    const createButton = section.querySelector("[data-task-action=create]");
+    const createEditor = editors.get("create");
+    if (createEditor && !createEditor.hidden) {
+      editor = createEditor;
+      opener = createButton;
+    }
     section.addEventListener("click", (event) => {
       if (event.target.closest("[data-task-cancel]")) {
         closeEditor(true);
@@ -462,6 +472,9 @@
     const assignment = editors.get("assign");
     assignment?.elements.status.addEventListener("change", () => syncHolder(assignment));
     return {
+      openManualEntry() {
+        if (createEditor) openEditor("create", null, createButton);
+      },
       updateHolderOptions(members) {
         if (!assignment) return;
         const select = assignment.elements.holderMemberId;
@@ -519,6 +532,9 @@
           summary.textContent = state.splitSummary ?? "";
         });
         update("events", state.events, () => renderEvents(page, state.events));
+        update("ai", state.ai.isRedraft, () => {
+          if (draftButton) setDraftLabel(state.ai.isRedraft);
+        });
       } catch (error) {
         if (id === refreshId && !mutating && error.status === 404) window.location.reload();
       } finally {
@@ -546,6 +562,25 @@
     if (splitButton) {
       const feedback = taskSection.querySelector("[data-task-feedback]");
       splitButton.addEventListener("click", () => void mutate(splitButton, feedback, () => api("POST", path + "/split")));
+    }
+    const draftButton = taskSection.querySelector("[data-task-draft]");
+    function setDraftLabel(isRedraft) {
+      draftButton.dataset.isRedraft = String(isRedraft);
+      draftButton.textContent = isRedraft ? draftButton.dataset.redraft : draftButton.dataset.draft;
+    }
+    if (draftButton) {
+      const feedback = taskSection.querySelector("[data-draft-feedback]");
+      draftButton.addEventListener("click", () => void mutate(draftButton, feedback, async () => {
+        draftButton.textContent = draftButton.dataset.drafting;
+        try {
+          await api("POST", path + "/draft");
+          setDraftLabel(true);
+        } catch (error) {
+          setDraftLabel(draftButton.dataset.isRedraft === "true");
+          showError(feedback, error, draftButton.dataset.error);
+          taskControls.openManualEntry();
+        }
+      }));
     }
     page.querySelectorAll("[data-remove-member]").forEach((button) => { button.disabled = false; });
     members.addEventListener("click", (event) => {
