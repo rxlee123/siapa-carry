@@ -534,6 +534,65 @@
     };
   }
 
+  function setupLecturerLink(page, path, mutate) {
+    const banner = page.querySelector("[data-lecturer-banner]");
+    const dismiss = page.querySelector("[data-lecturer-dismiss]");
+    const prompt = page.querySelector("[data-lecturer-prompt]");
+    const opened = page.querySelector("[data-lecturer-opened]");
+    const unopened = page.querySelector("[data-lecturer-unopened]");
+    const time = opened?.querySelector("time");
+    const toggle = page.querySelector("[data-lecturer-toggle]");
+    const field = page.querySelector("[data-lecturer-url-field]");
+    const link = page.querySelector("[data-lecturer-url]");
+    const copy = page.querySelector("[data-lecturer-copy]");
+    const feedback = page.querySelector("[data-lecturer-feedback]");
+
+    if (dismiss) {
+      const promptFeedback = page.querySelector("[data-lecturer-prompt-feedback]");
+      dismiss.disabled = false;
+      dismiss.addEventListener("click", () => void mutate(dismiss, promptFeedback, async () => {
+        await api("POST", path + "/lecturer-prompt/dismiss");
+        prompt.hidden = true;
+      }));
+    }
+    if (toggle) {
+      toggle.disabled = copy.disabled = false;
+      toggle.addEventListener("click", () => void mutate(toggle, feedback, () =>
+        api("POST", path + "/lecturer-link", { on: toggle.dataset.on !== "true" })));
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(link.value);
+          feedback.textContent = copy.dataset.copied;
+        } catch {
+          link.focus();
+          link.select();
+          feedback.textContent = copy.dataset.copyManually;
+        }
+      });
+    }
+
+    return ({ on, lastOpenedAt, showNamePrompt, url }) => {
+      if (banner) {
+        banner.hidden = !on;
+        prompt.hidden = !showNamePrompt;
+        opened.hidden = !lastOpenedAt;
+        unopened.hidden = Boolean(lastOpenedAt);
+        if (time.getAttribute("datetime") !== lastOpenedAt) {
+          if (lastOpenedAt) time.dateTime = lastOpenedAt;
+          else time.removeAttribute("datetime");
+          time.textContent = lastOpenedAt ?? "";
+          formatLocalTimes(opened);
+        }
+      }
+      if (toggle) {
+        toggle.dataset.on = String(on);
+        toggle.textContent = on ? toggle.dataset.turnOff : toggle.dataset.turnOn;
+        field.hidden = copy.hidden = !url;
+        if (link.value !== (url ?? "")) link.value = url ?? "";
+      }
+    };
+  }
+
   function setupGroupPage(page) {
     const path = page.dataset.groupPage;
     const fallback = page.dataset.requestError;
@@ -575,6 +634,7 @@
           summary.textContent = state.splitSummary ?? "";
         });
         update("events", state.events, () => renderEvents(page, state.events));
+        update("lecturerLink", state.lecturerLink, () => renderLecturerLink(state.lecturerLink));
         update("ai", state.ai.isRedraft, () => {
           if (draftButton) setDraftLabel(state.ai.isRedraft);
         });
@@ -600,6 +660,7 @@
       }
     }
 
+    const renderLecturerLink = setupLecturerLink(page, path, mutate);
     const taskControls = setupTaskControls(taskSection, path, mutate);
     const splitButton = taskSection.querySelector("[data-group-split]");
     if (splitButton) {

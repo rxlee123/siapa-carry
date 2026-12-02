@@ -7,11 +7,12 @@ export type LayoutProps = {
   locale: Locale;
   t: Translate;
   account: Account | null;
+  hideAccountNav?: boolean;
   title?: string;
   children: Child;
 };
 
-export function Layout({ locale, t, account, title, children }: LayoutProps) {
+export function Layout({ locale, t, account, hideAccountNav, title, children }: LayoutProps) {
   const pageTitle = title ? `${title} · ${instance.name}` : instance.name;
 
   return (
@@ -31,7 +32,7 @@ export function Layout({ locale, t, account, title, children }: LayoutProps) {
               <img class="brand-icon" src="/icon.svg" alt="" width={28} height={28} />
               <span>{instance.name}</span>
             </a>
-            <nav class="header-nav" aria-label={instance.name}>
+            {!hideAccountNav && <nav class="header-nav" aria-label={instance.name}>
               {account ? (
                 <a class="nav-link" href="/me" data-account-name>
                   {account.displayName}
@@ -41,7 +42,7 @@ export function Layout({ locale, t, account, title, children }: LayoutProps) {
                   {t("nav.sign_in")}
                 </a>
               )}
-            </nav>
+            </nav>}
           </div>
         </header>
 

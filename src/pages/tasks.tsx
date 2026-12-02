@@ -63,12 +63,9 @@ function EvidenceForm({ mode, url, t }: { mode: "finish" | "evidence"; url: stri
   );
 }
 
-function TaskRow({ task, index, length, isLeader, t }: {
-  task: Task; index: number; length: number; isLeader: boolean; t: Translate;
-}) {
+export function TaskSummary({ task }: { task: Pick<Task, "title" | "description" | "effortLabel" | "status" | "statusLabel" | "holderLabel"> }) {
   return (
-    <li class="task-row" data-task-id={task.id} data-effort={task.effort} data-status={task.status}
-      data-holder={task.holderMemberId ?? ""}>
+    <>
       <strong data-task-title>{task.title}</strong>
       {task.description && <p class="task-description" data-task-description>{task.description}</p>}
       <div class="task-meta">
@@ -76,6 +73,17 @@ function TaskRow({ task, index, length, isLeader, t }: {
         <small class={`task-badge task-status-${task.status}`}>{task.statusLabel}</small>
         <small>{task.holderLabel}</small>
       </div>
+    </>
+  );
+}
+
+function TaskRow({ task, index, length, isLeader, t }: {
+  task: Task; index: number; length: number; isLeader: boolean; t: Translate;
+}) {
+  return (
+    <li class="task-row" data-task-id={task.id} data-effort={task.effort} data-status={task.status}
+      data-holder={task.holderMemberId ?? ""}>
+      <TaskSummary task={task} />
       {task.status === "done" && task.evidenceUrl && <EvidenceLink url={task.evidenceUrl} t={t} />}
       {(task.actions.some((action) => action !== "finish") || isLeader) && (
         <div class="actions">

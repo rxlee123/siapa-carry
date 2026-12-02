@@ -1,6 +1,6 @@
 import type { Context, ErrorHandler, NotFoundHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { routePath } from "hono/route";
+import { matchedRoutes } from "hono/route";
 import { translator } from "../i18n.ts";
 import type { AppEnv } from "../types.ts";
 
@@ -73,8 +73,8 @@ export function notFoundHandler(renderPage: ErrorPageRenderer): NotFoundHandler<
 /** The matched route pattern, never the real path: real paths hold Group IDs and tokens. */
 export function safePath(c: Context): string {
   try {
-    const path = routePath(c, -1);
-    return path && path !== "*" && path !== "/*" ? path : "(unmatched)";
+    const route = matchedRoutes(c).findLast(({ path }) => path && !path.endsWith("*"));
+    return route?.path ?? "(unmatched)";
   } catch {
     return "(unmatched)";
   }

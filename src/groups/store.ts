@@ -14,6 +14,13 @@ type MemberRow = {
   displayName: string | null;
   role: "leader" | "member";
   joinedAt: string;
+  lecturerPromptDismissedAt: string | null;
+};
+export type LecturerLink = {
+  on: boolean;
+  lastOpenedAt: string | null;
+  showNamePrompt?: boolean;
+  url?: string | null;
 };
 type EventRow = {
   id: number;
@@ -24,7 +31,8 @@ type EventRow = {
   detail: string;
   createdAt: string;
 };
-type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed" | "split" | "tasks_drafted";
+type GroupEventKind = "group_created" | "member_joined" | "group_updated" | "member_removed" | "split" | "tasks_drafted"
+  | "lecturer_link_on" | "lecturer_link_off";
 export const MAX_REDRAFTS = 3;
 
 export function groupNotFound(): ApiError {
@@ -55,12 +63,18 @@ export function logGroupEvent(db: Database, groupId: string, memberId: number, k
   ).run({ groupId, memberId, kind, detail, now });
 }
 
+export function lecturerLinkUrl(publicUrl: string, token: string): string {
+  return `${publicUrl}/l/${token}`;
+}
+
 const eventKeys = new Map<string, string>([
   ["group_created", "event.group_created"],
   ["member_joined", "event.member_joined"],
   ["group_updated", "event.group_updated"],
   ["member_removed", "event.member_removed"],
   ["split", "event.split"],
+  ["lecturer_link_on", "event.lecturer_link_on"],
+  ["lecturer_link_off", "event.lecturer_link_off"],
 ]);
 
 export function readDraftHistory(db: Database, groupId: string) {
@@ -74,12 +88,12 @@ export function readDraftHistory(db: Database, groupId: string) {
 
 export type GroupState = ReturnType<typeof readGroupState>;
 
-export function readGroupState(db: Database, id: string, accountId: number | null, t: Translate, aiAvailable: boolean) {
+export function readGroupState(db: Database, id: string, accountId: number | null, t: Translate, aiAvailable: boolean, publicUrl: string) {
   return db.transaction(() => {
     const group = getGroup(db, id);
     const rows = db.query<MemberRow, { id: string }>(
       `SELECT m.id, m.account_id AS accountId, COALESCE(a.display_name, m.sample_name) AS displayName,
-              m.role, m.joined_at AS joinedAt
+              m.role, m.joined_at AS joinedAt, m.lecturer_prompt_dismissed_at AS lecturerPromptDismissedAt
        FROM members m LEFT JOIN accounts a ON a.id = m.account_id
        WHERE m.group_id = $id AND m.removed_at IS NULL
        ORDER BY m.joined_at, m.id`,
@@ -138,6 +152,16 @@ export function readGroupState(db: Database, id: string, accountId: number | nul
       canDraft: aiAvailable && viewer.isLeader && !group.isSample && Boolean(group.brief.trim()) && redraftsUsed < MAX_REDRAFTS,
       isRedraft: Boolean(isRedraft),
     };
-    return { group, members, tasks, effort, splitSummary, events, viewer, ai };
+    const link = db.query<{ on: 0 | 1; token: string | null; onAt: string | null; lastOpenedAt: string | null },
+      { id: string; isLeader: 0 | 1 }>(
+      `SELECT lecturer_token IS NOT NULL AS "on", CASE WHEN $isLeader THEN lecturer_token END AS token,
+              lecturer_link_on_at AS onAt, lecturer_last_opened_at AS lastOpenedAt
+       FROM groups WHERE id = $id`,
+    ).get({ id, isLeader: viewer.isLeader ? 1 : 0 })!;
+    const lecturerLink: LecturerLink = { on: Boolean(link.on), lastOpenedAt: link.lastOpenedAt };
+    if (member) lecturerLink.showNamePrompt = lecturerLink.on && (member.lecturerPromptDismissedAt === null ||
+      (link.onAt !== null && member.lecturerPromptDismissedAt < link.onAt));
+    if (viewer.isLeader) lecturerLink.url = link.token ? lecturerLinkUrl(publicUrl, link.token) : null;
+    return { group, members, tasks, effort, splitSummary, events, viewer, ai, lecturerLink };
   })();
 }

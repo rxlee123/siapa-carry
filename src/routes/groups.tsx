@@ -30,14 +30,14 @@ groupRoutes.get("/new", (c) => {
 
 groupRoutes.get("/g/:id", (c) => {
   const { account, deps, locale, t } = c.var;
-  const state = readGroupState(deps.db, c.req.param("id"), account?.id ?? null, t, deps.ai.available);
+  const state = readGroupState(deps.db, c.req.param("id"), account?.id ?? null, t, deps.ai.available, deps.config.publicUrl);
   const groupUrl = new URL("/g/" + state.group.id, deps.config.publicUrl).href;
   return c.html(<GroupPage account={account} locale={locale} t={t} state={state} groupUrl={groupUrl} />);
 });
 
 groupRoutes.get("/api/groups/:id/state", (c) => {
   const { account, deps, t } = c.var;
-  return c.json(readGroupState(deps.db, c.req.param("id"), account?.id ?? null, t, deps.ai.available));
+  return c.json(readGroupState(deps.db, c.req.param("id"), account?.id ?? null, t, deps.ai.available, deps.config.publicUrl));
 });
 
 groupRoutes.post("/api/groups", async (c) => {

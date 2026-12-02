@@ -1,5 +1,5 @@
 import type { Account } from "../auth/accounts.ts";
-import type { GroupFields, GroupState } from "../groups/store.ts";
+import type { GroupFields, GroupState, LecturerLink } from "../groups/store.ts";
 import type { Locale, Translate } from "../types.ts";
 import { Layout } from "./layout.tsx";
 import { EffortBar, GroupTasks } from "./tasks.tsx";
@@ -49,14 +49,56 @@ export function NewGroupPage({ locale, t, account }: PageProps) {
   );
 }
 
+function LecturerBanner({ link, t }: { link: LecturerLink; t: Translate }) {
+  return (
+    <section class="card lecturer-banner" hidden={!link.on} data-lecturer-banner>
+      <p role="status">
+        <strong>{t("lecturer.visible")}</strong>{" "}
+        <span data-lecturer-unopened hidden={Boolean(link.lastOpenedAt)}>{t("lecturer.not_opened")}</span>
+        <span data-lecturer-opened hidden={!link.lastOpenedAt}>
+          {t("lecturer.last_opened")}{" "}<time data-local-time datetime={link.lastOpenedAt ?? undefined}>{link.lastOpenedAt}</time>
+        </span>
+      </p>
+      <div class="lecturer-prompt" hidden={!link.showNamePrompt} data-lecturer-prompt>
+        <a href="/me">{t("lecturer.name_prompt")}</a>
+        <button type="button" class="button button-secondary" disabled data-lecturer-dismiss>{t("lecturer.dismiss")}</button>
+      </div>
+      <p class="form-feedback" role="status" data-lecturer-prompt-feedback />
+    </section>
+  );
+}
+
+function LecturerControls({ link, t }: { link: LecturerLink; t: Translate }) {
+  return (
+    <section class="card" data-lecturer-controls>
+      <h2>{t("lecturer.link")}</h2>
+      <p class="muted">{t("lecturer.explainer")}</p>
+      <div class="field" hidden={!link.on} data-lecturer-url-field>
+        <label for="lecturer-url">{t("lecturer.link")}</label>
+        <input id="lecturer-url" type="url" value={link.url ?? ""} readonly data-lecturer-url />
+      </div>
+      <div class="actions">
+        <button type="button" class="button button-secondary" disabled data-lecturer-toggle data-on={String(link.on)}
+          data-turn-on={t("lecturer.turn_on")} data-turn-off={t("lecturer.turn_off")}>
+          {t(link.on ? "lecturer.turn_off" : "lecturer.turn_on")}
+        </button>
+        <button type="button" class="button button-secondary" hidden={!link.on} disabled data-lecturer-copy
+          data-copied={t("lecturer.copied")} data-copy-manually={t("lecturer.copy_manually")}>{t("lecturer.copy_link")}</button>
+      </div>
+      <p class="form-feedback" role="status" data-lecturer-feedback />
+    </section>
+  );
+}
+
 export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & { state: GroupState; groupUrl: string }) {
-  const { group, members, tasks, effort, splitSummary, events, viewer, ai } = state;
+  const { group, members, tasks, effort, splitSummary, events, viewer, ai, lecturerLink } = state;
   const path = "/g/" + group.id;
   const apiPath = "/api/groups/" + group.id;
   return (
     <Layout locale={locale} t={t} account={account} title={group.title}>
       <div class="group-page" data-group-page={apiPath} data-request-error={t("error.internal")}
         data-signed-in={String(viewer.signedIn)} data-is-member={String(viewer.isMember)} data-is-leader={String(viewer.isLeader)}>
+        {viewer.isMember && <LecturerBanner link={lecturerLink} t={t} />}
         <header>
           {group.isSample && <p class="muted">{t("group.sample")}</p>}
           <h1>{group.title}</h1>
@@ -86,6 +128,8 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
           </div>
           <p class="form-feedback" role="status" data-copy-feedback />
         </section>
+
+        {viewer.isLeader && <LecturerControls link={lecturerLink} t={t} />}
 
         <section class="card">
           <h2>{t("group.brief")}</h2>
