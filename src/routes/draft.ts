@@ -1,7 +1,5 @@
 import type { Database } from "bun:sqlite";
 import { Hono } from "hono";
-import { getBunServer } from "hono/bun";
-import { AI_TIMEOUT_MS, AiError, type AiClient, type AiErrorKind, type DraftInput, type DraftedTask } from "../ai/index.ts";
 import { requireAccount } from "../auth/session.ts";
 import { logGroupEvent, MAX_REDRAFTS, readDraftHistory, requireGroupLeader } from "../groups/store.ts";
 import { TASK_LIMIT } from "../groups/tasks.ts";
@@ -9,33 +7,10 @@ import { ApiError } from "../http/errors.ts";
 import { clientIp, RateLimiter } from "../http/rate-limit.ts";
 import { requireJson } from "../http/validate.ts";
 import type { AppEnv } from "../types.ts";
+import { aiError, recordAiCall, requireAiCallRoom, runAiCall } from "./ai-call.ts";
 
-const DAY_MS = 24 * 60 * 60_000;
-const DAILY_CALL_LIMIT = 10;
-const AI_STATUS = {
-  unavailable: 503, timeout: 504, rate_limited: 429, no_credit: 503, bad_output: 502, upstream: 502,
-} satisfies Record<AiErrorKind, number>;
-
-const aiError = (kind: AiErrorKind) => new ApiError(AI_STATUS[kind], `ai_${kind}`, `ai.error.${kind}`);
 const sampleError = () => new ApiError(403, "sample_group", "ai.error.sample_group");
 const redraftCapError = () => new ApiError(429, "ai_redraft_cap", "ai.error.redraft_cap");
-
-async function draftWithTimeout(ai: AiClient, input: DraftInput): Promise<DraftedTask[]> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new AiError("timeout", "Draft timed out."));
-      controller.abort();
-    }, AI_TIMEOUT_MS);
-  });
-  try {
-    // Stop waiting even if the provider is slow to honor the abort signal.
-    return await Promise.race([ai.draftTasks(input, controller.signal), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 function taskRoom(db: Database, groupId: string, redraft: boolean) {
   const { count, position } = db.query<{ count: number; position: number }, { groupId: string; redraft: number }>(
@@ -54,7 +29,7 @@ export function createDraftRoutes() {
 
   routes.post("/api/groups/:id/draft", async (c) => {
     const { id: accountId } = requireAccount(c);
-    const { deps: { db, ai, now, config }, locale } = c.var;
+    const { deps: { db, ai, now }, locale } = c.var;
     const groupId = c.req.param("id");
     const { group } = requireGroupLeader(db, groupId, accountId);
     if (group.isSample) throw sampleError();
@@ -64,14 +39,8 @@ export function createDraftRoutes() {
     if (drafting.has(groupId)) throw new ApiError(409, "ai_in_progress", "ai.error.in_progress");
 
     const time = now();
-    const timestamp = time.toISOString();
-    const since = new Date(time.getTime() - DAY_MS).toISOString();
     const memberCount = db.transaction(() => {
-      const { count } = db.query<{ count: number }, { accountId: number; since: string }>(
-        `SELECT COUNT(*) AS count FROM ai_calls
-         WHERE account_id = $accountId AND kind IN ('draft', 'image') AND created_at > $since`,
-      ).get({ accountId, since })!;
-      if (count >= DAILY_CALL_LIMIT) throw new ApiError(429, "ai_daily_cap", "ai.error.daily_cap");
+      requireAiCallRoom(db, accountId, time);
       const history = readDraftHistory(db, groupId);
       if (history.redraftsUsed >= MAX_REDRAFTS) throw redraftCapError();
       const redraft = Boolean(history.isRedraft);
@@ -80,26 +49,14 @@ export function createDraftRoutes() {
       const { memberCount } = db.query<{ memberCount: number }, { groupId: string }>(
         "SELECT COUNT(*) AS memberCount FROM members WHERE group_id = $groupId AND removed_at IS NULL",
       ).get({ groupId })!;
-      // Reserve the account's call before awaiting AI, even when the provider ultimately fails.
-      db.query("INSERT INTO ai_calls (account_id, group_id, kind, created_at) VALUES ($accountId, $groupId, 'draft', $timestamp)")
-        .run({ accountId, groupId, timestamp });
+      recordAiCall(db, accountId, groupId, "draft", time);
       return memberCount;
     }).immediate();
 
     drafting.add(groupId);
     try {
-      // Bun's default connection idle timeout is shorter than the AI deadline.
-      if (c.env) getBunServer<Bun.Server<unknown>>(c)?.timeout?.(c.req.raw, Math.ceil(AI_TIMEOUT_MS / 1_000) + 5);
-      const started = performance.now();
-      let tasks: DraftedTask[];
-      try {
-        tasks = await draftWithTimeout(ai, { brief: group.brief, dueDate: group.dueDate, memberCount, locale });
-      } catch (error) {
-        const kind = error instanceof AiError ? error.kind : "upstream";
-        if (config.nodeEnv !== "test") console.log(`[ai] kind=draft outcome=${kind} durationMs=${Math.round(performance.now() - started)}`);
-        throw aiError(kind);
-      }
-      if (config.nodeEnv !== "test") console.log(`[ai] kind=draft outcome=ok durationMs=${Math.round(performance.now() - started)} tasks=${tasks.length}`);
+      const tasks = await runAiCall(c, "draft", (signal) =>
+        ai.draftTasks({ brief: group.brief, dueDate: group.dueDate, memberCount, locale }, signal));
 
       const result = db.transaction(() => {
         const { group: current, leaderId } = requireGroupLeader(db, groupId, accountId);

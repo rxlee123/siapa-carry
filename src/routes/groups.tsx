@@ -23,9 +23,9 @@ const confirmationSchema = z.object({ confirmTitle: z.unknown().optional() });
 export const groupRoutes = new Hono<AppEnv>();
 
 groupRoutes.get("/new", (c) => {
-  const { account, locale, t } = c.var;
+  const { account, deps, locale, t } = c.var;
   if (!account) return redirectToLogin(c);
-  return c.html(<NewGroupPage account={account} locale={locale} t={t} />);
+  return c.html(<NewGroupPage account={account} locale={locale} t={t} aiAvailable={deps.ai.available} />);
 });
 
 groupRoutes.get("/g/:id", (c) => {

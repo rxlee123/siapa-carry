@@ -19,6 +19,8 @@ export type InstanceSettings = {
   aiProviderName: string;
   /** Provider region disclosed on /privacy, or null if no region is specified. */
   aiProviderRegion: string | null;
+  /** Whether this Instance supports reading photos and scanned Briefs with AI. */
+  imageBriefs: boolean;
 };
 
 export const instance: InstanceSettings = {
@@ -29,4 +31,5 @@ export const instance: InstanceSettings = {
   contactEmail: "hello@siapacarry.rxlee.com",
   aiProviderName: "ILMU",
   aiProviderRegion: "Malaysia",
+  imageBriefs: true,
 };

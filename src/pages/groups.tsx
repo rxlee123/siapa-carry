@@ -1,12 +1,14 @@
 import type { Account } from "../auth/accounts.ts";
 import type { GroupFields, GroupState } from "../groups/store.ts";
+import { instance } from "../instance.ts";
 import type { Locale, Translate } from "../types.ts";
 import { Layout } from "./layout.tsx";
 import { EffortBar, GroupTasks } from "./tasks.tsx";
 
 type PageProps = { locale: Locale; t: Translate; account: Account | null };
 
-function GroupFieldsForm({ t, group }: { t: Translate; group?: GroupFields }) {
+function GroupFieldsForm({ t, group, aiAvailable }: { t: Translate; group?: GroupFields; aiAvailable: boolean }) {
+  const imageBriefs = instance.imageBriefs && aiAvailable;
   return (
     <>
       <div class="field">
@@ -22,17 +24,22 @@ function GroupFieldsForm({ t, group }: { t: Translate; group?: GroupFields }) {
         <textarea id="group-brief" name="brief" rows={8} maxlength={20000}>{group?.brief ?? ""}</textarea>
       </div>
       <div class="field">
-        <input type="file" accept=".pdf,.docx" data-brief-file hidden />
+        <input type="file" accept={imageBriefs ? ".pdf,.docx,image/png,image/jpeg,image/webp" : ".pdf,.docx"} data-brief-file hidden />
         <div class="actions">
-          <button type="button" class="button button-secondary" data-brief-upload disabled>{t("brief.upload")}</button>
+          <button type="button" class="button button-secondary" data-brief-upload disabled
+            aria-describedby={imageBriefs ? undefined : "brief-images-off"}>
+            {t(imageBriefs ? "brief.upload_images" : "brief.upload")}
+          </button>
         </div>
-        <p class="form-feedback" role="status" data-brief-feedback data-truncated={t("brief.truncated")} />
+        {!imageBriefs && <p id="brief-images-off" class="muted">{t("brief.images_off")}</p>}
+        <p class="form-feedback" role="status" data-brief-feedback
+          data-extracting={t("brief.extracting")} data-truncated={t("brief.truncated")} />
       </div>
     </>
   );
 }
 
-export function NewGroupPage({ locale, t, account }: PageProps) {
+export function NewGroupPage({ locale, t, account, aiAvailable }: PageProps & { aiAvailable: boolean }) {
   const title = t("landing.start");
   return (
     <Layout locale={locale} t={t} account={account} title={title}>
@@ -40,7 +47,7 @@ export function NewGroupPage({ locale, t, account }: PageProps) {
         <h1>{title}</h1>
         <noscript><p class="alert">{t("group.javascript_required")}</p></noscript>
         <form class="card" method="post" action="/api/groups" data-group-form="create" data-request-error={t("error.internal")}>
-          <GroupFieldsForm t={t} />
+          <GroupFieldsForm t={t} aiAvailable={aiAvailable} />
           <button class="button button-primary" type="submit" disabled>{t("group.create")}</button>
           <p class="form-feedback" role="status" data-group-form-feedback />
         </form>
@@ -139,7 +146,7 @@ export function GroupPage({ locale, t, account, state, groupUrl }: PageProps & {
             <details class="card">
               <summary>{t("group.edit")}</summary>
               <form method="post" action={apiPath} data-group-form="edit" data-request-error={t("error.internal")}>
-                <GroupFieldsForm t={t} group={group} />
+                <GroupFieldsForm t={t} group={group} aiAvailable={ai.available} />
                 <button class="button button-primary" type="submit" disabled>{t("group.save")}</button>
                 <p class="form-feedback" role="status" data-group-form-feedback />
               </form>
