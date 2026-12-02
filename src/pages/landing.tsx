@@ -1,15 +1,18 @@
 import type { Account } from "../auth/accounts.ts";
+import type { AccountGroupSummary } from "../groups/store.ts";
 import { instance } from "../instance.ts";
 import type { Locale, Translate } from "../types.ts";
 import { Layout } from "./layout.tsx";
+import { MyGroupsSection } from "./my-groups.tsx";
 
 export type LandingPageProps = {
   locale: Locale;
   t: Translate;
   account: Account | null;
+  groups?: AccountGroupSummary[];
 };
 
-export function LandingPage({ locale, t, account }: LandingPageProps) {
+export function LandingPage({ locale, t, account, groups = [] }: LandingPageProps) {
   return (
     <Layout locale={locale} t={t} account={account}>
       <section class="hero">
@@ -64,6 +67,8 @@ export function LandingPage({ locale, t, account }: LandingPageProps) {
           </aside>
         </div>
       </section>
+
+      {account && <MyGroupsSection groups={groups} t={t} />}
 
       <ol class="steps">
         <li class="step-card">

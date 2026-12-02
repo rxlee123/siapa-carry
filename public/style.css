@@ -525,6 +525,89 @@ a:hover {
   cursor: not-allowed;
 }
 
+/* My Groups */
+.my-groups {
+  margin-bottom: 24px;
+}
+
+.account-page .my-groups {
+  margin-bottom: 0;
+}
+
+.my-groups-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.my-groups-head h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.my-groups-new {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+
+.my-groups-empty {
+  margin: 0;
+  font-size: 0.94rem;
+}
+
+.my-groups-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.my-groups-list li {
+  border-top: 1px solid var(--border-soft);
+}
+
+.my-groups-list li:first-child {
+  border-top: 0;
+}
+
+.my-group-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 10px;
+  margin-inline: -10px;
+  border-radius: var(--radius);
+  text-decoration: none;
+  color: var(--text);
+  transition: background-color 120ms ease;
+}
+
+.my-group-item:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.my-group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.98rem;
+}
+
+.my-group-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
 /* Landing steps sequence */
 .steps {
   list-style: none;

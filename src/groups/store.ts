@@ -38,6 +38,32 @@ export function groupNotFound(): ApiError {
   return new ApiError(404, "not_found", "error.not_found");
 }
 
+export type AccountGroupSummary = {
+  id: string;
+  title: string;
+  dueDate: string;
+  role: "leader" | "member";
+  memberCount: number;
+  doneTasks: number;
+  totalTasks: number;
+};
+
+export function listAccountGroups(db: Database, accountId: number): AccountGroupSummary[] {
+  return db.query<AccountGroupSummary, { accountId: number }>(
+    `SELECT g.id,
+            g.title,
+            g.due_date AS dueDate,
+            m.role,
+            (SELECT COUNT(*) FROM members am WHERE am.group_id = g.id AND am.removed_at IS NULL) AS memberCount,
+            (SELECT COUNT(*) FROM tasks t WHERE t.group_id = g.id AND t.status = 'done') AS doneTasks,
+            (SELECT COUNT(*) FROM tasks t WHERE t.group_id = g.id) AS totalTasks
+     FROM members m
+     JOIN groups g ON g.id = m.group_id
+     WHERE m.account_id = $accountId AND m.removed_at IS NULL AND g.is_sample = 0
+     ORDER BY g.due_date ASC, m.joined_at DESC, m.id DESC`,
+  ).all({ accountId });
+}
+
 export function getGroup(db: Database, id: string): Group {
   if (!GROUP_ID_PATTERN.test(id)) throw groupNotFound();
   const row = db.query<GroupRow, { id: string }>(

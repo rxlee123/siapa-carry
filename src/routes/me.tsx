@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { deleteAccount, renameAccount } from "../auth/accounts.ts";
 import { endSession, redirectToLogin, requireAccount } from "../auth/session.ts";
+import { listAccountGroups } from "../groups/store.ts";
 import { ApiError } from "../http/errors.ts";
 import { readJson } from "../http/validate.ts";
 import { MePage } from "../pages/me.tsx";
@@ -13,7 +14,8 @@ export const meRoute = new Hono<AppEnv>();
 meRoute.get("/me", (c) => {
   const account = c.get("account");
   if (!account) return redirectToLogin(c);
-  return c.html(<MePage locale={c.get("locale")} t={c.get("t")} account={account} />);
+  const groups = listAccountGroups(c.get("deps").db, account.id);
+  return c.html(<MePage locale={c.get("locale")} t={c.get("t")} account={account} groups={groups} />);
 });
 
 meRoute.patch("/api/me", async (c) => {

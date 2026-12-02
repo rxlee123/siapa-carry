@@ -1,16 +1,20 @@
 import type { Account } from "../auth/accounts.ts";
+import type { AccountGroupSummary } from "../groups/store.ts";
 import type { Locale, Translate } from "../types.ts";
 import { Layout } from "./layout.tsx";
+import { MyGroupsSection } from "./my-groups.tsx";
 
-type MePageProps = { locale: Locale; t: Translate; account: Account };
+type MePageProps = { locale: Locale; t: Translate; account: Account; groups?: AccountGroupSummary[] };
 
-export function MePage({ locale, t, account }: MePageProps) {
+export function MePage({ locale, t, account, groups = [] }: MePageProps) {
   const title = t("nav.account");
   return (
     <Layout locale={locale} t={t} account={account} title={title}>
       <div class="account-page" data-account-page data-request-error={t("error.internal")}>
         <h1>{title}</h1>
         <noscript><p class="alert">{t("account.javascript_required")}</p></noscript>
+
+        <MyGroupsSection groups={groups} t={t} />
 
         <form class="card" method="post" action="/api/me" data-account-rename data-saved={t("account.saved")}>
           <div class="field">

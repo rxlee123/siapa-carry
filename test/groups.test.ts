@@ -335,4 +335,40 @@ describe("Groups", () => {
       }
     }
   });
+
+  test("My Groups lists created and joined Groups on / and /me, excluding removed memberships", async () => {
+    const loggedOutHome = await get("/");
+    expect(loggedOutHome.status).toBe(200);
+    expect(await loggedOutHome.text()).not.toContain("data-my-groups");
+
+    const { id: firstId, leader, path: firstPath } = await createGroup();
+    const member = await devLogin(testApp, "Wei Jie");
+    const memberId = await join(firstPath, member);
+
+    const secondRes = await json("POST", GROUPS, member, {
+      title: "Solar panel report",
+      dueDate: "2026-12-10",
+      brief: "Measure output.",
+    });
+    expect(secondRes.status).toBe(201);
+    const { id: secondId } = await secondRes.json() as { id: string };
+
+    for (const url of ["/", "/me"]) {
+      const html = await (await get(url, member)).text();
+      expect(html).toContain("data-my-groups");
+      expect(html).toContain(`href="/g/${firstId}"`);
+      expect(html).toContain(GROUP.title);
+      expect(html).toContain(`href="/g/${secondId}"`);
+      expect(html).toContain("Solar panel report");
+      expect(html).toContain("2 Members · 0/0 Tasks done");
+      // Nearest due date appears first.
+      expect(html.indexOf("Solar panel report")).toBeLessThan(html.indexOf(GROUP.title));
+    }
+
+    // Removing the Member from the first Group hides it from their My Groups list.
+    expect((await json("DELETE", `${firstPath}/members/${memberId}`, leader)).status).toBe(200);
+    const afterRemove = await (await get("/", member)).text();
+    expect(afterRemove).not.toContain(`href="/g/${firstId}"`);
+    expect(afterRemove).toContain(`href="/g/${secondId}"`);
+  });
 });
