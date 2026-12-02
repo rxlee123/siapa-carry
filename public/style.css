@@ -442,6 +442,27 @@ a:hover {
   }
 }
 
+.lecturer-banner {
+  background: var(--accent-soft);
+  border-color: var(--accent-hover);
+}
+
+.lecturer-banner p {
+  margin-block: 0;
+}
+
+.lecturer-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.lecturer-banner .form-feedback:not(:empty) {
+  margin-top: 8px;
+}
+
 .brief-text {
   white-space: pre-wrap;
   line-height: 1.5;
@@ -686,6 +707,7 @@ a:hover {
 
 .receipt-page h1,
 .receipt-page h2,
+.receipt-page h3,
 .receipt-heading p {
   margin: 0;
 }
@@ -697,6 +719,10 @@ a:hover {
 
 .receipt-page h2 {
   font-size: 1.125rem;
+}
+
+.receipt-page h3 {
+  font-size: 1rem;
 }
 
 .receipt-tasks {

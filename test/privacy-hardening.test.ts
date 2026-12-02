@@ -279,17 +279,11 @@ test("production 500 pages keep Layout and never expose exception text or a stac
 
 test("request and error logs omit Brief text, Group IDs, tokens and Evidence URLs", async () => {
   const testApp = setup({ env: { NODE_ENV: "development", ...oauthEnv } });
-  const { app } = testApp;
+  const { app, db } = testApp;
   const brief = "Private assignment Brief";
   const evidenceUrl = "https://evidence.example/private-document";
-  const lecturerToken = "secret-lecturer-token";
   const signInCode = "secret-sign-in-code";
-  const secrets = [brief, lecturerToken, signInCode, evidenceUrl];
-  app.get("/l/:token", () => {
-    const failure = new Error(secrets.join(" | "));
-    failure.name = secrets.join(" | ");
-    throw failure;
-  });
+  const secrets = [brief, signInCode, evidenceUrl];
   const log = spyOn(console, "log").mockImplementation(() => {});
   const error = spyOn(console, "error").mockImplementation(() => {});
   try {
@@ -311,11 +305,20 @@ test("request and error logs omit Brief text, Group IDs, tokens and Evidence URL
     expect((await app.request(`/g/${id}`, { headers: { Cookie: cookie } })).status).toBe(200);
     expect((await app.request(`/auth/google/callback?code=${signInCode}`)).status).toBe(303);
 
-    secrets.push(id, sessionToken);
-    expect((await app.request(`/l/${lecturerToken}`)).status).toBe(500);
+    const enabled = await send(`/api/groups/${id}/lecturer-link`, { on: true });
+    expect(enabled.status).toBe(200);
+    const { url } = await enabled.json() as { url: string };
+    const path = new URL(url).pathname;
+    secrets.push(id, sessionToken, path.slice(3));
+    expect((await app.request(path)).status).toBe(200);
+    // Fail inside the real Lecturer route with private data in the exception.
+    db.exec(`CREATE TEMP TRIGGER fail_lecturer_open BEFORE UPDATE OF lecturer_last_opened_at ON groups
+             BEGIN SELECT RAISE(ABORT, '${secrets.join(" | ")}'); END`);
+    expect((await app.request(path)).status).toBe(500);
     const logged = [...log.mock.calls, ...error.mock.calls].flat().map(String).join("\n");
     expect(logged).toContain("POST /api/groups/:id/tasks 201");
     expect(logged).toContain("GET /g/:id 200");
+    expect(logged).toContain("GET /l/:token 200");
     expect(logged).toContain("[error] GET /l/:token:");
     for (const secret of secrets) expect(logged).not.toContain(secret);
   } finally {

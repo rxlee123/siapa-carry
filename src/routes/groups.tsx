@@ -34,7 +34,7 @@ groupRoutes.get("/g/:id", async (c) => {
   const access = await readGroupAccess(c);
   const group = getGroup(deps.db, c.req.param("id"));
   const { actor, signedIn, canActAsSample } = access.resolve(group);
-  const state = readGroupState(deps.db, group, { memberId: actor?.id ?? null, signedIn }, t, !group.isSample && deps.ai.available);
+  const state = readGroupState(deps.db, group, { memberId: actor?.id ?? null, signedIn }, t, !group.isSample && deps.ai.available, deps.config.publicUrl);
   const groupUrl = new URL("/g/" + group.id, deps.config.publicUrl).href;
   return c.html(<GroupPage account={account} locale={locale} t={t} state={state} groupUrl={groupUrl} canActAsSample={canActAsSample} />);
 });
@@ -44,7 +44,7 @@ groupRoutes.get("/api/groups/:id/state", async (c) => {
   const access = await readGroupAccess(c);
   const group = getGroup(deps.db, c.req.param("id"));
   const { actor, signedIn } = access.resolve(group);
-  return c.json(readGroupState(deps.db, group, { memberId: actor?.id ?? null, signedIn }, t, !group.isSample && deps.ai.available));
+  return c.json(readGroupState(deps.db, group, { memberId: actor?.id ?? null, signedIn }, t, !group.isSample && deps.ai.available, deps.config.publicUrl));
 });
 
 groupRoutes.post("/api/groups", async (c) => {

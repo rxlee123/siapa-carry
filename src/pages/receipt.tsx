@@ -4,12 +4,15 @@ import type { Locale, Translate } from "../types.ts";
 import { EvidenceLink } from "./evidence.tsx";
 import { Layout, type LayoutProps } from "./layout.tsx";
 
-function MemberSection({ member, t, locale }: { member: ReceiptMember; t: Translate; locale: Locale }) {
+function MemberSection({ member, t, locale, heading }: {
+  member: ReceiptMember; t: Translate; locale: Locale; heading: "h2" | "h3";
+}) {
+  const Heading = heading;
   return (
     <section class="card receipt-member" aria-labelledby={`receipt-member-${member.id}`}>
-      <h2 id={`receipt-member-${member.id}`}>
+      <Heading id={`receipt-member-${member.id}`}>
         {member.displayName}{member.role === "leader" && <small class="member-role">{t("group.leader")}</small>}
-      </h2>
+      </Heading>
       {member.doneTasks.length || member.claimedTasks.length ? (
         <ul class="group-list receipt-tasks">
           {member.doneTasks.map((task) => (
@@ -38,22 +41,28 @@ function MemberSection({ member, t, locale }: { member: ReceiptMember; t: Transl
   );
 }
 
-// The read-only summary can also be embedded in the Lecturer view.
-export function ReceiptContent({ receipt, t, locale }: { receipt: Receipt; t: Translate; locale: Locale }) {
+// This summary doesn't need the Group ID or include any Receipt controls.
+export function ReceiptContent({ receipt, t, locale, embedded = false }: {
+  receipt: Omit<Receipt, "group"> & { group: Omit<Receipt["group"], "id"> }; t: Translate; locale: Locale; embedded?: boolean;
+}) {
   const { group, generatedAt, totalEffort, members, unclaimedTasks } = receipt;
+  const Heading = embedded ? "h3" : "h2";
+  const label = t(group.isSample ? "receipt.sample" : "receipt.title");
   return (
     <>
       <header class="receipt-heading">
-        <p class="muted">{t(group.isSample ? "receipt.sample" : "receipt.title")}</p>
-        <h1>{group.title}</h1>
-        <p><time datetime={group.dueDate}>{t("receipt.due_date", { date: formatReceiptDate(group.dueDate, locale) })}</time></p>
+        {embedded ? <h2 id="lecturer-receipt-heading">{label}</h2> : <>
+          <p class="muted">{label}</p>
+          <h1>{group.title}</h1>
+          <p><time datetime={group.dueDate}>{t("receipt.due_date", { date: formatReceiptDate(group.dueDate, locale) })}</time></p>
+        </>}
         <p><time datetime={generatedAt}>{t("receipt.generated", { date: formatReceiptDate(generatedAt, locale) })}</time></p>
         <p class="muted">{receiptDisclosure(t)}</p>
         <p><strong>{t("effort.total", { points: totalEffort })}</strong></p>
       </header>
-      {members.map((member) => <MemberSection key={member.id} member={member} t={t} locale={locale} />)}
+      {members.map((member) => <MemberSection key={member.id} member={member} t={t} locale={locale} heading={Heading} />)}
       <section class="card receipt-unclaimed" aria-labelledby="receipt-unclaimed">
-        <h2 id="receipt-unclaimed">{t("receipt.unclaimed")}</h2>
+        <Heading id="receipt-unclaimed">{t("receipt.unclaimed")}</Heading>
         {unclaimedTasks.length ? (
           <ul class="group-list receipt-tasks">
             {unclaimedTasks.map((task) => (

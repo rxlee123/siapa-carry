@@ -13,6 +13,7 @@ import { createDraftRoutes } from "./routes/draft.ts";
 import { groupRoutes } from "./routes/groups.tsx";
 import { healthzRoute } from "./routes/healthz.ts";
 import { landingRoute } from "./routes/landing.tsx";
+import { lecturerApiRoutes, lecturerViewRoute } from "./routes/lecturer.tsx";
 import { meRoute } from "./routes/me.tsx";
 import { privacyRoute } from "./routes/privacy.tsx";
 import { receiptRoute } from "./routes/receipt.tsx";
@@ -35,6 +36,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.use("*", requestLogger());
   app.use("*", securityHeaders());
   app.use("*", i18nMiddleware());
+  // The public Lecturer view never reads or updates a visitor's session.
+  app.route("/", lecturerViewRoute);
   const limitMutations = rateLimit({ name: "api-mutations", limit: 120, windowMs: 60_000 });
   app.use("/api/*", async (c, next) => {
     if (c.req.path.startsWith("/api/") && MUTATING_API_METHODS.has(c.req.method)) return limitMutations(c, next);
@@ -59,6 +62,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route("/", splitRoutes);
   app.route("/", createDraftRoutes());
   app.route("/", receiptRoute);
+  app.route("/", lecturerApiRoutes);
   app.route("/", taskRoutes);
 
   app.onError(errorHandler(renderErrorPage));

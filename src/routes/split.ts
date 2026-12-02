@@ -50,7 +50,7 @@ splitRoutes.post("/api/groups/:id/split", async (c) => {
     for (const proposal of proposals) propose.run({ groupId, ...proposal, now: timestamp });
     logGroupEvent(db, groupId, leaderId, "split", timestamp, JSON.stringify({ proposedCount: proposals.length, totals }));
     const identity = { memberId: leaderId, signedIn: c.var.account !== null };
-    return { proposals, totals, state: readGroupState(db, group, identity, c.var.t, !group.isSample && c.var.deps.ai.available) };
+    return { proposals, totals, state: readGroupState(db, group, identity, c.var.t, !group.isSample && c.var.deps.ai.available, c.var.deps.config.publicUrl) };
   }).immediate();
   return c.json(result);
 });
