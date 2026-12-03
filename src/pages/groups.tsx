@@ -1,6 +1,7 @@
 import type { Account } from "../auth/accounts.ts";
 import type { GroupFields, GroupState, LecturerLink } from "../groups/store.ts";
 import { instance } from "../instance.ts";
+import { formatReceiptDate } from "../receipt.ts";
 import type { Locale, Translate } from "../types.ts";
 import { Layout } from "./layout.tsx";
 import { EffortBar, GroupTasks } from "./tasks.tsx";
@@ -125,10 +126,12 @@ export function GroupPage({ locale, t, account, state, groupUrl, canActAsSample 
         data-sample-member={canActAsSample ? viewer.memberId ?? undefined : undefined}
         data-signed-in={String(viewer.signedIn)} data-is-member={String(viewer.isMember)} data-is-leader={String(viewer.isLeader)}>
         {viewer.isMember && <LecturerBanner link={lecturerLink} t={t} />}
-        <header>
-          {group.isSample && <p class="sample-badge" title={t("group.sample")}>{t("sample.badge")}</p>}
-          <h1 data-group-title>{group.title}</h1>
-          <p>{t("group.due_date")}{" · "}<time datetime={group.dueDate} data-group-due-date>{group.dueDate}</time></p>
+        <header class="group-hero">
+          <div class="group-label">
+            {group.isSample && <p class="sample-badge" title={t("group.sample")}>{t("sample.badge")}</p>}
+            <h1 data-group-title>{group.title}</h1>
+            <p class="group-due"><span>{t("group.due_date")}</span> <time datetime={group.dueDate} data-group-due-date>{formatReceiptDate(group.dueDate, locale)}</time></p>
+          </div>
           {!viewer.signedIn && !group.isSample && (
             <a class="button button-primary" href={"/login?next=" + path}>{t("group.sign_in_to_join")}</a>
           )}
@@ -142,103 +145,104 @@ export function GroupPage({ locale, t, account, state, groupUrl, canActAsSample 
 
         {group.isSample && <SampleGuide t={t} path={path} signedIn={viewer.signedIn} canActAsSample={canActAsSample} />}
 
-        <section class="card">
-          <div class="field">
-            <label for="group-link">{t("group.link")}</label>
-            <input id="group-link" type="url" value={groupUrl} readonly data-group-link />
-          </div>
-          <div class="actions">
-            <button type="button" class="button button-secondary" data-copy-link disabled
-              data-copied={t("group.link_copied")} data-copy-manually={t("group.copy_manually")}>
-              {t("group.copy_link")}
-            </button>
-            <a class="button button-secondary" href={`${path}/receipt`}>{t("receipt.view")}</a>
-          </div>
-          <p class="form-feedback" role="status" data-copy-feedback />
-        </section>
+        <div class="group-layout">
+          <div class="group-main">
+            <EffortBar effort={effort} t={t} />
+            {canActAsSample && (
+              <form id="sample-view" class="card sample-switcher" method="get" action={`${path}#sample-view`} data-sample-switcher>
+                <label class="field" for="sample-actor">
+                  <span>{t("sample.viewing_as")}</span>
+                  <select id="sample-actor" name="as">
+                    {members.map((member) => (
+                      <option key={member.id} value={member.id} selected={member.id === viewer.memberId}>{member.displayName}</option>
+                    ))}
+                  </select>
+                </label>
+                <button class="button button-secondary" type="submit">{t("sample.switch_member")}</button>
+              </form>
+            )}
+            <GroupTasks tasks={tasks} viewer={viewer} members={members} splitSummary={splitSummary} t={t}
+              isSample={group.isSample} draft={ai.available && !group.isSample ? ai : null} />
 
-        {viewer.isLeader && !group.isSample && <LecturerControls link={lecturerLink} t={t} />}
-
-        <section class="card">
-          <h2>{t("group.brief")}</h2>
-          <div id="brief-text" class="brief-text" data-brief-text hidden={!group.brief}>{group.brief}</div>
-          <button type="button" class="button button-secondary brief-toggle" hidden data-brief-toggle
-            aria-controls="brief-text" aria-expanded="false"
-            data-show-more={t("brief.show_more")} data-show-less={t("brief.show_less")}>
-            {t("brief.show_more")}
-          </button>
-          <p class="muted" data-brief-empty hidden={Boolean(group.brief)}>{t("brief.empty")}</p>
-        </section>
-
-        <section class="card">
-          <h2>{t("group.members")}</h2>
-          <ul class="group-list" data-group-members data-leader={t("group.leader")} data-remove={t("group.remove_member")}>
-            {members.map((member) => (
-              <li class="member-row" key={member.id}>
-                <span>{member.displayName}{member.role === "leader" && <small class="member-role">{t("group.leader")}</small>}</span>
-                {viewer.isLeader && member.role !== "leader" && (
-                  <button type="button" class="button button-secondary" data-remove-member={member.id} disabled>
-                    {t("group.remove_member")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p class="form-feedback" role="status" data-member-feedback />
-        </section>
-
-        <EffortBar effort={effort} t={t} />
-        {canActAsSample && (
-          <form id="sample-view" class="card sample-switcher" method="get" action={`${path}#sample-view`} data-sample-switcher>
-            <label class="field" for="sample-actor">
-              <span>{t("sample.viewing_as")}</span>
-              <select id="sample-actor" name="as">
-                {members.map((member) => (
-                  <option key={member.id} value={member.id} selected={member.id === viewer.memberId}>{member.displayName}</option>
+            <section class="card log-card">
+              <h2>{t("group.change_log")}</h2>
+              <p class="muted" data-events-empty hidden={events.length > 0}>{t("group.no_events")}</p>
+              <ol class="group-list" data-group-events>
+                {events.map((event) => (
+                  <li key={event.id}>
+                    {event.message}{" · "}<time class="muted" datetime={event.createdAt} data-local-time>{event.createdAt}</time>
+                  </li>
                 ))}
-              </select>
-            </label>
-            <button class="button button-secondary" type="submit">{t("sample.switch_member")}</button>
-          </form>
-        )}
-        <GroupTasks tasks={tasks} viewer={viewer} members={members} splitSummary={splitSummary} t={t}
-          isSample={group.isSample} draft={ai.available && !group.isSample ? ai : null} />
-
-        <section class="card">
-          <h2>{t("group.change_log")}</h2>
-          <p class="muted" data-events-empty hidden={events.length > 0}>{t("group.no_events")}</p>
-          <ol class="group-list" data-group-events>
-            {events.map((event) => (
-              <li key={event.id}>
-                {event.message}{" · "}<time class="muted" datetime={event.createdAt} data-local-time>{event.createdAt}</time>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {viewer.isLeader && (
-          <>
-            <details class="card">
-              <summary>{t("group.edit")}</summary>
-              <form method="post" action={apiPath} data-group-form="edit" data-request-error={t("error.internal")}>
-                <GroupFieldsForm t={t} group={group} aiAvailable={ai.available} allowUpload={!group.isSample} />
-                <button class="button button-primary" type="submit" disabled>{t("group.save")}</button>
-                <p class="form-feedback" role="status" data-group-form-feedback />
-              </form>
-            </details>
-            <details class="card">
-              <summary>{t("group.delete")}</summary>
-              <form method="post" action={apiPath} data-group-delete>
-                <div class="field">
-                  <label for="confirm-title">{t("group.confirm_title", { title: group.title })}</label>
-                  <input id="confirm-title" type="text" name="confirmTitle" autocomplete="off" required />
-                </div>
-                <button type="submit" class="button button-danger" disabled>{t("group.delete")}</button>
-                <p class="form-feedback" role="status" data-delete-feedback />
-              </form>
-            </details>
-          </>
-        )}
+              </ol>
+            </section>
+          </div>
+          <aside class="group-side">
+            <section class="card share-card">
+              <div class="field">
+                <label for="group-link">{t("group.link")}</label>
+                <input id="group-link" type="url" value={groupUrl} readonly data-group-link />
+              </div>
+              <div class="actions">
+                <button type="button" class="button button-secondary" data-copy-link disabled
+                  data-copied={t("group.link_copied")} data-copy-manually={t("group.copy_manually")}>
+                  {t("group.copy_link")}
+                </button>
+                <a class="button button-secondary" href={`${path}/receipt`}>{t("receipt.view")}</a>
+              </div>
+              <p class="form-feedback" role="status" data-copy-feedback />
+            </section>
+            {viewer.isLeader && !group.isSample && <LecturerControls link={lecturerLink} t={t} />}
+            <section class="card members-card">
+              <h2>{t("group.members")}</h2>
+              <ul class="group-list" data-group-members data-leader={t("group.leader")} data-remove={t("group.remove_member")}>
+                {members.map((member) => (
+                  <li class="member-row" key={member.id}>
+                    <span>{member.displayName}{member.role === "leader" && <small class="member-role">{t("group.leader")}</small>}</span>
+                    {viewer.isLeader && member.role !== "leader" && (
+                      <button type="button" class="button button-secondary" data-remove-member={member.id} disabled>
+                        {t("group.remove_member")}
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <p class="form-feedback" role="status" data-member-feedback />
+            </section>
+            <section class="card brief-card">
+              <h2>{t("group.brief")}</h2>
+              <div id="brief-text" class="brief-text" data-brief-text hidden={!group.brief}>{group.brief}</div>
+              <button type="button" class="button button-secondary brief-toggle" hidden data-brief-toggle
+                aria-controls="brief-text" aria-expanded="false"
+                data-show-more={t("brief.show_more")} data-show-less={t("brief.show_less")}>
+                {t("brief.show_more")}
+              </button>
+              <p class="muted" data-brief-empty hidden={Boolean(group.brief)}>{t("brief.empty")}</p>
+            </section>
+            {viewer.isLeader && (
+              <>
+                <details class="card">
+                  <summary>{t("group.edit")}</summary>
+                  <form method="post" action={apiPath} data-group-form="edit" data-request-error={t("error.internal")}>
+                    <GroupFieldsForm t={t} group={group} aiAvailable={ai.available} allowUpload={!group.isSample} />
+                    <button class="button button-primary" type="submit" disabled>{t("group.save")}</button>
+                    <p class="form-feedback" role="status" data-group-form-feedback />
+                  </form>
+                </details>
+                <details class="card danger-zone">
+                  <summary>{t("group.delete")}</summary>
+                  <form method="post" action={apiPath} data-group-delete>
+                    <div class="field">
+                      <label for="confirm-title">{t("group.confirm_title", { title: group.title })}</label>
+                      <input id="confirm-title" type="text" name="confirmTitle" autocomplete="off" required />
+                    </div>
+                    <button type="submit" class="button button-danger" disabled>{t("group.delete")}</button>
+                    <p class="form-feedback" role="status" data-delete-feedback />
+                  </form>
+                </details>
+              </>
+            )}
+          </aside>
+        </div>
       </div>
     </Layout>
   );

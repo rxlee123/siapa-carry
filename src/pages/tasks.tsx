@@ -10,7 +10,7 @@ type TasksProps = Pick<GroupState, "tasks" | "viewer" | "members" | "splitSummar
 
 export function EffortBar({ effort, t }: { effort: GroupState["effort"]; t: Translate }) {
   return (
-    <section class="card" data-group-effort>
+    <section class="card effort-card" data-group-effort>
       <h2 id="effort-heading">{t("effort.heading")}</h2>
       <p class="muted" data-effort-total>{effort.totalLabel}</p>
       <svg viewBox="0 0 100 20" preserveAspectRatio="none" class="effort-bar" role="img"
@@ -73,7 +73,7 @@ function EvidenceForm({ mode, url, t }: { mode: "finish" | "evidence"; url: stri
 export function TaskSummary({ task }: { task: Pick<Task, "title" | "description" | "effortLabel" | "status" | "statusLabel" | "holderLabel"> }) {
   return (
     <>
-      <strong data-task-title>{task.title}</strong>
+      <strong class="task-title"><span data-task-title>{task.title}</span></strong>
       {task.description && <p class="task-description" data-task-description>{task.description}</p>}
       <div class="task-meta">
         <small class="task-badge">{task.effortLabel}</small>
@@ -84,12 +84,12 @@ export function TaskSummary({ task }: { task: Pick<Task, "title" | "description"
   );
 }
 
-function TaskRow({ task, index, length, isLeader, t }: {
-  task: Task; index: number; length: number; isLeader: boolean; t: Translate;
+function TaskRow({ task, index, length, isLeader, color, t }: {
+  task: Task; index: number; length: number; isLeader: boolean; color: number | undefined; t: Translate;
 }) {
   return (
-    <li class="task-row" data-task-id={task.id} data-effort={task.effort} data-status={task.status}
-      data-holder={task.holderMemberId ?? ""}>
+    <li class={color === undefined ? "task-row" : `task-row effort-color-${color}`} data-task-id={task.id}
+      data-effort={task.effort} data-status={task.status} data-holder={task.holderMemberId ?? ""}>
       <TaskSummary task={task} />
       {task.status === "done" && task.evidenceUrl && <EvidenceLink url={task.evidenceUrl} t={t} />}
       {(task.actions.some((action) => action !== "finish") || isLeader) && (
@@ -154,9 +154,16 @@ function TaskEditor({ mode, t, members, initiallyOpen = false }: {
   );
 }
 
+/** A holder's Effort colour follows join order, the same as the Effort bar. */
+function memberColor(members: TasksProps["members"], holderId: number | null): number | undefined {
+  if (holderId === null) return undefined;
+  const index = members.findIndex((member) => member.id === holderId);
+  return index === -1 ? undefined : index;
+}
+
 export function GroupTasks({ tasks, viewer, members, splitSummary, t, draft, isSample }: TasksProps) {
   return (
-    <section class="card" id={isSample ? "sample-tasks" : undefined} data-task-section data-claim={t("task.claim")} data-release={t("task.release")}
+    <section class="card tasks-card" id={isSample ? "sample-tasks" : undefined} data-task-section data-claim={t("task.claim")} data-release={t("task.release")}
       data-accept={t("task.accept")} data-decline={t("task.decline")} data-finish={t("task.done")} data-reopen={t("task.reopen")}
       data-edit={t("task.edit")} data-assign={t("task.assign")} data-delete={t("task.delete")}
       data-move-up={t("task.move_up")} data-move-down={t("task.move_down")} data-confirm-delete={t("task.confirm_delete")}
@@ -208,7 +215,8 @@ export function GroupTasks({ tasks, viewer, members, splitSummary, t, draft, isS
       <p class="muted" data-tasks-empty hidden={tasks.length !== 0}>{t("group.no_tasks")}</p>
       <p class="muted" data-tasks-filter-empty hidden>{t("task.filter_empty")}</p>
       <ul class="group-list task-list" data-group-tasks>
-        {tasks.map((task, index) => <TaskRow key={task.id} task={task} index={index} length={tasks.length} isLeader={viewer.isLeader} t={t} />)}
+        {tasks.map((task, index) => <TaskRow key={task.id} task={task} index={index} length={tasks.length} isLeader={viewer.isLeader}
+          color={memberColor(members, task.holderMemberId)} t={t} />)}
       </ul>
     </section>
   );

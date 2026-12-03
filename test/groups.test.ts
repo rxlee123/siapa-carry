@@ -426,7 +426,7 @@ describe("Groups", () => {
     const joined = groupRow(id);
     expect(joined).toContain(GROUP.title);
     expect(joined).not.toContain("Group Leader");
-    expect(joined).toContain("Due date: 2026-12-20");
+    expect(joined).toContain("Due date: 20 Dec 2026");
     expect(joined).toContain("2 Members · 1/2 Tasks done");
     expect(groupRow(createdId)).toContain("Solar panel report");
     expect(groupRow(createdId)).toContain("Group Leader");

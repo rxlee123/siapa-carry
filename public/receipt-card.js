@@ -64,7 +64,9 @@ function drawCard(canvas, data, labels, palette) {
   const { width, height, footerTop, rows, rowHeight, rowGap, nameSize, statSize, barHeight } = receiptCardLayout(data.members.length);
   ctx.direction = "ltr";
   ctx.textBaseline = "middle";
-  const font = (size, weight) => { ctx.font = `${weight} ${size}px "Plus Jakarta Sans", system-ui, sans-serif`; };
+  const font = (size, weight, hand = false) => {
+    ctx.font = `${weight} ${size}px ${hand ? '"Shantell Sans", "Comic Sans MS", cursive' : '"Atkinson Hyperlegible Next", system-ui, sans-serif'}`;
+  };
   const measure = (text) => ctx.measureText(text).width;
   function box(color, x, y, w, h, radius) {
     ctx.fillStyle = color;
@@ -74,21 +76,30 @@ function drawCard(canvas, data, labels, palette) {
     ctx.fill();
   }
 
-  ctx.fillStyle = "#F2F4F7";
+  // Exercise-book page: ruled lines and a red margin.
+  ctx.fillStyle = "#FBFAF5";
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = "#0F1D3A";
+  ctx.strokeStyle = "#D9E4EE";
+  ctx.lineWidth = 2;
+  for (let y = 330; y < footerTop - 20; y += 48) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#1F4E5F";
   ctx.fillRect(0, 0, width, 282);
-  ctx.fillStyle = "#1D4ED8";
-  ctx.fillRect(0, 0, width, 10);
+  ctx.fillStyle = "#E4572E";
+  ctx.fillRect(0, 282, width, 8);
 
   font(25, 700);
   const badge = truncateName(labels.badge, Infinity, CONTENT_WIDTH - 58, measure);
-  box("rgba(255, 255, 255, 0.14)", MARGIN, 48, measure(badge) + 56, 48, 24);
-  box("#60A5FA", MARGIN + 18, 66, 12, 12, 6);
+  box("rgba(255, 255, 255, 0.16)", MARGIN, 48, measure(badge) + 56, 48, 24);
+  box("#F2D45C", MARGIN + 18, 66, 12, 12, 6);
   ctx.fillStyle = "#FFFFFF";
   ctx.fillText(badge, MARGIN + 40, 72);
 
-  font(62, 700);
+  font(62, 700, true);
   ctx.fillStyle = "#FFFFFF";
   wrapTitle(data.title, CONTENT_WIDTH, measure).forEach((line, index) => {
     ctx.fillText(line, MARGIN, 152 + index * 72);
@@ -103,26 +114,26 @@ function drawCard(canvas, data, labels, palette) {
     const labelY = y + (panelHeight - barHeight - 10) / 2;
     const barY = labelY + (nameSize + barHeight) / 2 + 4;
     const color = palette[index];
-    box("#D8DEE9", MARGIN, y, CONTENT_WIDTH, panelHeight, 12);
-    box("#FFFFFF", MARGIN + 1, y + 1, CONTENT_WIDTH - 2, panelHeight - 2, 11);
+    box("#1F2A30", MARGIN, y, CONTENT_WIDTH, panelHeight, 14);
+    box("#FFFFFF", MARGIN + 3, y + 3, CONTENT_WIDTH - 6, panelHeight - 6, 11);
     font(statSize, 600);
     const stats = truncateName(labels.members[index], Infinity, 340, measure);
     const nameX = innerLeft + 26;
     const nameWidth = innerRight - nameX - measure(stats) - 24;
-    ctx.fillStyle = "#52607A";
+    ctx.fillStyle = "#5B6770";
     ctx.textAlign = "right";
     ctx.fillText(stats, innerRight, labelY);
-    font(nameSize, 700);
-    ctx.fillStyle = "#0F1D3A";
+    font(nameSize, 700, true);
+    ctx.fillStyle = "#1F2A30";
     ctx.textAlign = "left";
     ctx.fillText(truncateName(member.displayName, 30, nameWidth, measure), nameX, labelY);
     box(color, innerLeft, labelY - 7, 14, 14, 4);
-    box("#E8ECF2", innerLeft, barY, trackWidth, barHeight, barHeight / 2);
+    box("#ECEAE0", innerLeft, barY, trackWidth, barHeight, barHeight / 2);
     if (member.sharePercent > 0) box(color, innerLeft, barY, trackWidth * member.sharePercent / 100, barHeight, barHeight / 2);
   });
 
   ctx.save();
-  ctx.strokeStyle = "#CBD5E1";
+  ctx.strokeStyle = "#B9C3CA";
   ctx.lineWidth = 3;
   ctx.setLineDash([12, 10]);
   ctx.beginPath();
@@ -131,15 +142,15 @@ function drawCard(canvas, data, labels, palette) {
   ctx.stroke();
   ctx.restore();
 
-  ctx.fillStyle = "#0F1D3A";
+  ctx.fillStyle = "#1F4E5F";
   ctx.fillRect(0, footerTop, width, height - footerTop);
-  ctx.fillStyle = "#1D4ED8";
-  ctx.fillRect(0, footerTop, width, 4);
-  font(33, 700);
+  ctx.fillStyle = "#F2D45C";
+  ctx.fillRect(0, footerTop, width, 6);
+  font(33, 700, true);
   ctx.fillStyle = "#FFFFFF";
   ctx.fillText(truncateName(data.tagline, Infinity, CONTENT_WIDTH, measure), MARGIN, footerTop + 56);
   font(26, 600);
-  ctx.fillStyle = "#93C5FD";
+  ctx.fillStyle = "#F2D45C";
   ctx.fillText(truncateName(data.host, Infinity, CONTENT_WIDTH, measure), MARGIN, footerTop + 104);
 }
 
@@ -165,6 +176,13 @@ function setupReceiptCard(dialog) {
         const labels = JSON.parse(dialog.dataset.receiptCardLabels);
         const colors = getComputedStyle(dialog);
         const palette = data.members.map(({ colorIndex }) => colors.getPropertyValue(`--member-color-${colorIndex}`).trim());
+        if (document.fonts?.load) {
+          // Canvas text uses whatever font is ready, so wait for both web fonts first.
+          await Promise.all([
+            document.fonts.load('700 62px "Shantell Sans"'),
+            document.fonts.load('600 26px "Atkinson Hyperlegible Next"'),
+          ]).catch(() => {});
+        }
         drawCard(canvas, data, labels, palette);
         const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
         if (!png) throw new Error("PNG generation failed");

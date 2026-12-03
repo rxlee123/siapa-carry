@@ -68,6 +68,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.get("/app.js", serveStatic({ root: PUBLIC_DIR }));
   app.get("/receipt-card.js", serveStatic({ root: PUBLIC_DIR }));
   app.get("/fonts/plus-jakarta-sans-latin.woff2", serveStatic({ root: PUBLIC_DIR }));
+  app.get("/fonts/shantell-sans-latin.woff2", serveStatic({ root: PUBLIC_DIR }));
+  app.get("/fonts/atkinson-hyperlegible-next-latin.woff2", serveStatic({ root: PUBLIC_DIR }));
 
   app.route("/", healthzRoute);
   app.route("/", landingRoute);

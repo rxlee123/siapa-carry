@@ -12,84 +12,71 @@ export type LandingPageProps = {
   groups?: AccountGroupSummary[];
 };
 
+// Made-up Members on the hero's exercise book. Equal points show what a fair split looks like.
+const COVER_MEMBERS = ["Aisyah", "Wei Jie", "Priya", "Amirul"];
+
+function HeroBook({ t }: { t: Translate }) {
+  return (
+    <aside class="hero-book tutorial-only" aria-hidden="true">
+      <div class="book">
+        <div class="book-label">
+          <p class="book-line">
+            <span>{t("landing.cover_subject")}</span>
+            <strong>{t("landing.cover_subject_value")}</strong>
+          </p>
+          <p class="book-line">
+            <span>{t("landing.cover_due")}</span>
+            <strong>{t("landing.cover_due_value")}</strong>
+          </p>
+          <ul class="book-split">
+            {COVER_MEMBERS.map((name, index) => (
+              <li key={name}>
+                <span class="book-name">{name}</span>
+                <span class="book-stroke-track">
+                  <span class={`book-stroke effort-color-${index}`} />
+                </span>
+                <span class="book-points">{t("landing.cover_points", { points: 4 })}</span>
+              </li>
+            ))}
+          </ul>
+          <p class="book-note">{t("landing.cover_note")}</p>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
 export function LandingPage({ locale, t, account, groups = [] }: LandingPageProps) {
   return (
     <Layout locale={locale} t={t} account={account}>
       <section class="hero">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1>{instance.name}</h1>
-            <p class="lead">{t("app.tagline")}</p>
-            <div class="actions">
-              <form method="post" action="/sample" class="tutorial-only" data-sample-start data-request-error={t("error.internal")}>
-                <button class="button button-primary" type="submit">{t("landing.try_sample")}</button>
-              </form>
-              <a class="button button-secondary" href="/new">
-                {t("landing.start")}
-              </a>
-            </div>
-            <p class="form-feedback" role="status" data-sample-feedback />
+        <div class="hero-copy">
+          <h1>{instance.name}</h1>
+          <p class="lead">{t("app.tagline")}</p>
+          <div class="actions">
+            <form method="post" action="/sample" class="tutorial-only" data-sample-start data-request-error={t("error.internal")}>
+              <button class="button button-primary" type="submit">{t("landing.try_sample")}</button>
+            </form>
+            <a class="button button-secondary" href="/new">{t("landing.start")}</a>
           </div>
-
-          <aside class="hero-preview tutorial-only" aria-hidden="true">
-            <div class="hero-preview-head">
-              <span class="hero-preview-title">{t("effort.heading")}</span>
-              <span class="hero-preview-total">{t("effort.total", { points: 16 })}</span>
-            </div>
-            <svg class="effort-bar hero-preview-bar" viewBox="0 0 100 10" preserveAspectRatio="none">
-              <rect class="effort-color-0" x="0" y="0" width="25" height="10" />
-              <rect class="effort-color-1" x="25" y="0" width="25" height="10" />
-              <rect class="effort-color-2" x="50" y="0" width="25" height="10" />
-              <rect class="effort-color-3" x="75" y="0" width="25" height="10" />
-            </svg>
-            <ul class="hero-preview-list">
-              <li>
-                <span class="effort-swatch effort-color-0" />
-                <span class="hero-preview-name">Aisyah</span>
-                <span class="hero-preview-share">25%</span>
-              </li>
-              <li>
-                <span class="effort-swatch effort-color-1" />
-                <span class="hero-preview-name">Wei Jie</span>
-                <span class="hero-preview-share">25%</span>
-              </li>
-              <li>
-                <span class="effort-swatch effort-color-2" />
-                <span class="hero-preview-name">Priya</span>
-                <span class="hero-preview-share">25%</span>
-              </li>
-              <li>
-                <span class="effort-swatch effort-color-3" />
-                <span class="hero-preview-name">Amirul</span>
-                <span class="hero-preview-share">25%</span>
-              </li>
-            </ul>
-          </aside>
+          <p class="form-feedback" role="status" data-sample-feedback />
         </div>
+        <HeroBook t={t} />
       </section>
 
-      {account && <MyGroupsPreview groups={groups} t={t} />}
+      {account && <MyGroupsPreview groups={groups} t={t} locale={locale} />}
 
-      <ol class="steps tutorial-only">
-        <li class="step-card">
-          <span class="step-num" aria-hidden="true">
-            1
-          </span>
-          <p>{t("landing.step_upload")}</p>
-        </li>
-        <li class="step-card">
-          <span class="step-num" aria-hidden="true">
-            2
-          </span>
-          <p>{t("landing.step_share")}</p>
-        </li>
-        <li class="step-card">
-          <span class="step-num" aria-hidden="true">
-            3
-          </span>
-          <p>{t("landing.step_receipt")}</p>
-        </li>
-      </ol>
+      <section class="how tutorial-only" aria-labelledby="how-heading">
+        <h2 id="how-heading">{t("landing.steps_heading")}</h2>
+        <ol class="steps">
+          {["upload", "share", "receipt"].map((step, index) => (
+            <li class="step-card" key={step}>
+              <span class="step-num" aria-hidden="true">{index + 1}</span>
+              <p>{t(`landing.step_${step}`)}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
     </Layout>
   );
 }

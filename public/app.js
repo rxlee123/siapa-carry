@@ -104,6 +104,16 @@
     }
   }
 
+  /** Matches the server's due date format: a calendar date, read in UTC. */
+  function formatDueDate(iso) {
+    const lang = document.documentElement.lang;
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang || undefined, {
+      day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+    }).format(date);
+  }
+
   function showError(feedback, error, fallback) {
     feedback.textContent = error.userMessage || fallback;
   }
@@ -302,9 +312,11 @@
     return button;
   }
 
-  function renderTaskRow(row, task, index, length, isLeader, labels) {
-    const title = element("strong", null, task.title);
-    title.dataset.taskTitle = "";
+  function renderTaskRow(row, task, index, length, isLeader, labels, colorIndex) {
+    const title = element("strong", "task-title");
+    const titleText = element("span", null, task.title);
+    titleText.dataset.taskTitle = "";
+    title.append(titleText);
     const description = element("p", "task-description", task.description);
     description.dataset.taskDescription = "";
     const meta = element("div", "task-meta");
@@ -320,6 +332,7 @@
       if (index < length - 1) actions.append(taskButton("move", labels.moveDown, index + 1));
       actions.append(taskButton("delete", labels.delete));
     }
+    row.className = colorIndex === undefined ? "task-row" : `task-row effort-color-${colorIndex}`;
     row.dataset.taskId = task.id;
     row.dataset.effort = task.effort;
     row.dataset.status = task.status;
@@ -409,16 +422,18 @@
     if (emptyFilter) emptyFilter.hidden = rows.length === 0 || visible > 0;
   }
 
-  function renderTasks(section, tasks, isLeader) {
+  function renderTasks(section, tasks, isLeader, members = []) {
     const list = section.querySelector("[data-group-tasks]");
+    const colors = new Map(members.map((member, index) => [member.id, index]));
     const rows = new Map(Array.from(list.children, (row) => [Number(row.dataset.taskId), row]));
     const focused = document.activeElement;
     tasks.forEach((task, index) => {
       const row = rows.get(task.id) || element("li", "task-row");
       rows.delete(task.id);
-      const data = JSON.stringify([task, index, tasks.length]);
+      const colorIndex = task.holderMemberId == null ? undefined : colors.get(task.holderMemberId);
+      const data = JSON.stringify([task, index, tasks.length, colorIndex]);
       if (row.dataset.rendered !== data) {
-        renderTaskRow(row, task, index, tasks.length, isLeader, section.dataset);
+        renderTaskRow(row, task, index, tasks.length, isLeader, section.dataset, colorIndex);
         row.dataset.rendered = data;
       }
       if (list.children[index] !== row) list.insertBefore(row, list.children[index] || null);
@@ -709,7 +724,7 @@
           const dueEl = page.querySelector("[data-group-due-date]");
           if (dueEl) {
             dueEl.setAttribute("datetime", state.group.dueDate);
-            dueEl.textContent = state.group.dueDate;
+            dueEl.textContent = formatDueDate(state.group.dueDate);
           }
           const briefEl = page.querySelector("[data-brief-text]");
           const briefEmpty = page.querySelector("[data-brief-empty]");
@@ -726,7 +741,7 @@
           renderMembers(members, state.members, viewer.isLeader);
           taskControls.updateHolderOptions(state.members);
         });
-        update("tasks", state.tasks, () => renderTasks(taskSection, state.tasks, viewer.isLeader));
+        update("tasks", [state.tasks, state.members], () => renderTasks(taskSection, state.tasks, viewer.isLeader, state.members));
         update("effort", state.effort, () => renderEffort(page, state.effort));
         update("splitSummary", state.splitSummary, () => {
           const summary = taskSection.querySelector("[data-split-summary]");

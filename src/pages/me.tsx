@@ -14,7 +14,7 @@ export function MePage({ locale, t, account, groups = [] }: MePageProps) {
         <h1>{title}</h1>
         <noscript><p class="alert">{t("account.javascript_required")}</p></noscript>
 
-        <MyGroupsPreview groups={groups} t={t} />
+        <MyGroupsPreview groups={groups} t={t} locale={locale} />
 
         <form class="card" method="post" action="/api/me" data-account-rename data-saved={t("account.saved")}>
           <div class="field">
