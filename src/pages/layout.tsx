@@ -22,6 +22,7 @@ export function Layout({ locale, t, account, hideAccountNav, title, moduleScript
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{pageTitle}</title>
+        <meta name="description" content={t("app.tagline")} />
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         <link rel="stylesheet" href="/style.css" />
         <script src="/app.js" defer />

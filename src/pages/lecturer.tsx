@@ -17,16 +17,12 @@ export function LecturerPage({ view, t, locale }: Pick<LayoutProps, "locale" | "
   return (
     <Layout locale={locale} t={t} account={null} hideAccountNav title={t("lecturer.view")}>
       <article class="group-page">
-        <header>
+        <header class="group-hero">
           <p class="muted">{t("lecturer.view")}</p>
-          {group.isSample && <p class="muted">{t("group.sample")}</p>}
+          {group.isSample && <p class="sample-badge">{t("group.sample")}</p>}
           <h1>{group.title}</h1>
-          <p><time datetime={group.dueDate}>{t("receipt.due_date", { date: formatReceiptDate(group.dueDate, locale) })}</time></p>
+          <p class="group-due"><time datetime={group.dueDate}>{t("receipt.due_date", { date: formatReceiptDate(group.dueDate, locale) })}</time></p>
         </header>
-        <section class="card">
-          <h2>{t("group.brief")}</h2>
-          {group.brief ? <div class="brief-text">{group.brief}</div> : <p class="muted">{t("brief.empty")}</p>}
-        </section>
         <EffortBar effort={effort} t={t} />
         <section class="card">
           <h2>{t("group.tasks")}</h2>

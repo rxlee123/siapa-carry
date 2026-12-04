@@ -13,10 +13,10 @@ export type LandingPageProps = {
 };
 
 const SAMPLE_RECEIPT_MEMBERS = [
-  { name: "Aisyah", pts: 14, share: 35, barClass: "share-bar-100" },
-  { name: "Wei Jie", pts: 11, share: 28, barClass: "share-bar-79" },
-  { name: "Priya", pts: 10, share: 25, barClass: "share-bar-71" },
-  { name: "Amirul", pts: 5, share: 12, barClass: "share-bar-36" },
+  { name: "Aisyah", pts: 14, share: 35, barClass: "share-bar-100", shape: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16Z" },
+  { name: "Wei Jie", pts: 11, share: 28, barClass: "share-bar-79", shape: "M12 3.5 21 19.5H3Z" },
+  { name: "Priya", pts: 10, share: 25, barClass: "share-bar-71", shape: "M5 5h14v14H5Z" },
+  { name: "Amirul", pts: 5, share: 13, barClass: "share-bar-36", shape: "M12 2.5 21.5 12 12 21.5 2.5 12Z" },
 ];
 
 function SampleReceiptCard({ t }: { t: Translate }) {
@@ -26,16 +26,16 @@ function SampleReceiptCard({ t }: { t: Translate }) {
       <div class="receipt mini">
         <div class="r-center">
           <div class="r-brand">{instance.name}</div>
-          <div class="r-heading">{t("receipt.title")}</div>
-          <div class="r-title">{t("landing.cover_subject_value")}</div>
+          <div class="r-heading">{t("landing.sample_receipt_heading")}</div>
+          <div class="r-title">{t("landing.sample_receipt_title")}</div>
         </div>
         <hr class="r-sep" />
         <table class="r-table">
           <thead>
             <tr>
-              <th>{t("group.members")}</th>
-              <th class="num">{t("task.effort")}</th>
-              <th class="num">%</th>
+              <th>{t("landing.sample_receipt_member")}</th>
+              <th class="num">{t("landing.sample_receipt_pts")}</th>
+              <th class="num">{t("landing.sample_receipt_share")}</th>
             </tr>
           </thead>
           <tbody>
@@ -43,7 +43,11 @@ function SampleReceiptCard({ t }: { t: Translate }) {
               <tr key={member.name}>
                 <td>
                   <span class={`name-label effort-color-${index}`}>
-                    <span class="glyph" />
+                    <span class="glyph">
+                      <svg viewBox="0 0 24 24">
+                        <path fill="currentColor" d={member.shape} />
+                      </svg>
+                    </span>
                     <span class="nm">{member.name}</span>
                   </span>
                   <span class={`share-bar effort-color-${index} ${member.barClass}`} />
@@ -55,14 +59,14 @@ function SampleReceiptCard({ t }: { t: Translate }) {
           </tbody>
           <tfoot>
             <tr>
-              <td>{t("effort.total", { points: 40 })}</td>
+              <td>{t("landing.sample_receipt_total")}</td>
               <td class="num">40</td>
               <td class="num">100%</td>
             </tr>
           </tfoot>
         </table>
         <div class="r-barcode" />
-        <div class="r-center r-foot">{t("landing.cover_note")}</div>
+        <div class="r-center r-foot">{t("landing.sample_receipt_foot")}</div>
       </div>
     </aside>
   );
@@ -85,13 +89,24 @@ export function LandingPage({ locale, t, account, groups = [] }: LandingPageProp
       <section class="hero">
         <div class="hero-copy">
           <HeroHeading />
-          <p class="lead">{t("app.tagline")}</p>
+          <p class="lead">{t("landing.lede")}</p>
           <div class="actions">
+            <a class="button button-primary" href="/new">
+              <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M12 2.5c.6 4.3 2.7 6.4 7 7-4.3.6-6.4 2.7-7 7-.6-4.3-2.7-6.4-7-7 4.3-.6 6.4-2.7 7-7Zm6.5 12c.3 2 1.2 2.9 3 3.2-1.8.3-2.7 1.2-3 3.2-.3-2-1.2-2.9-3-3.2 1.8-.3 2.7-1.2 3-3.2Z" />
+              </svg>
+              {t("landing.start")}
+            </a>
             <form method="post" action="/sample" class="tutorial-only" data-sample-start data-request-error={t("error.internal")}>
-              <button class="button button-primary" type="submit">{t("landing.try_sample")}</button>
+              <button class="button button-secondary" type="submit">{t("landing.try_sample")}</button>
             </form>
-            <a class="button button-secondary" href="/new">{t("landing.start")}</a>
           </div>
+          <p class="hero-note">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.5l5 5 10-11" />
+            </svg>
+            {t("landing.hero_note")}
+          </p>
           <p class="form-feedback" role="status" data-sample-feedback />
         </div>
         <SampleReceiptCard t={t} />
@@ -99,12 +114,14 @@ export function LandingPage({ locale, t, account, groups = [] }: LandingPageProp
 
       {account && <MyGroupsPreview groups={groups} t={t} locale={locale} />}
 
-      <section class="how tutorial-only" aria-labelledby="how-heading">
-        <h2 id="how-heading">{t("landing.steps_heading")}</h2>
+      <section class="how tutorial-only" aria-label={t("landing.steps_heading")}>
         <ol class="steps">
           {["upload", "share", "receipt"].map((step, index) => (
             <li class="card step-card" key={step}>
-              <span class="step-num" aria-hidden="true">{index + 1}</span>
+              <h3>
+                <span class="step-num" aria-hidden="true">{index + 1}</span>
+                <span>{t(`landing.step_${step}_title`)}</span>
+              </h3>
               <p>{t(`landing.step_${step}`)}</p>
             </li>
           ))}

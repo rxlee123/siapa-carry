@@ -826,13 +826,23 @@ button {
 }
 
 .glyph {
-  display: inline-block;
-  width: 0.95em;
-  height: 0.95em;
-  border-radius: 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border-radius: 5px;
   background: var(--effort-color);
-  border: 1.5px solid #1a1a1a;
+  color: #1a1a1a;
   flex: none;
+}
+
+.glyph svg {
+  width: 0.85em;
+  height: 0.85em;
+}
+
+.r-table tbody tr:nth-child(even) .name-label {
+  --tilt: 0.8deg;
 }
 
 /* ---------- Landing page ---------- */
@@ -841,12 +851,12 @@ button {
   display: grid;
   gap: 2rem;
   align-items: center;
-  padding-block: 0.5rem 1.25rem;
+  padding-block: 0.5rem 1rem;
 }
 
 @media (min-width: 900px) {
   .hero {
-    grid-template-columns: 1.12fr 0.88fr;
+    grid-template-columns: 1.15fr 0.85fr;
     gap: 3rem;
   }
 }
@@ -856,23 +866,49 @@ button {
 }
 
 .hero h1 {
-  font: 700 clamp(2.6rem, 8vw, 4.35rem)/1.02 var(--hand);
+  font: 700 clamp(2.6rem, 8vw, 4.4rem)/1 var(--hand);
   letter-spacing: -0.01em;
   margin-bottom: 1rem;
 }
 
 .lead {
-  font-size: clamp(1.06rem, 2.3vw, 1.24rem);
+  font-size: clamp(1.08rem, 2.4vw, 1.25rem);
   color: var(--ink-soft);
-  max-width: 38ch;
+  max-width: 36ch;
   margin-bottom: 1.5rem;
+}
+
+.hero .actions {
+  gap: 1rem;
 }
 
 .hero .button {
   min-height: 54px;
   padding: 0.75rem 1.4rem;
-  font-size: 1.08rem;
+  font-size: 1.1rem;
   border-radius: 14px;
+}
+
+.btn-icon {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+.hero-note {
+  margin: 1.25rem 0 0;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.hero-note svg {
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--ok);
+  flex: none;
 }
 
 .sample-wrap {
@@ -899,11 +935,6 @@ button {
   margin-top: 2.5rem;
 }
 
-.how h2 {
-  font-size: 1.75rem;
-  margin-bottom: 1rem;
-}
-
 .steps {
   list-style: none;
   margin: 0;
@@ -918,10 +949,12 @@ button {
   }
 }
 
-.step-card {
+.step-card h3 {
+  font: 700 1.35rem/1.2 var(--hand);
+  margin: 0 0 0.4rem;
   display: flex;
-  flex-direction: column;
   gap: 0.55rem;
+  align-items: baseline;
 }
 
 .step-card p {

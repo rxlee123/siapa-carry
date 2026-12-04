@@ -88,11 +88,14 @@ test("a public Lecturer visit shows read-only progress and records only the late
   const html = await res.text();
   for (const fragment of [
     "<h1>Campus garden</h1>", 'datetime="2026-12-20"', "Lecturer view (read-only)",
-    'class="brief-text">Make a plan.\nInclude &lt;costs&gt;.', ">Tasks</h2>", "Draw the layout", "Mark each plot.",
+    ">Tasks</h2>", "Draw the layout", "Mark each plot.",
     'class="effort-bar"', 'id="effort-legend"', ">Receipt</h2>", "self-reported", "100% of Group Effort", ">Change log</h2>",
     "Aisyah turned on the Lecturer Link.", "Aisyah finished the Task",
     'href="https://example.org/layout" target="_blank" rel="noopener noreferrer nofollow ugc"',
   ]) expect(html).toContain(fragment);
+  // The Brief is omitted from the Lecturer view; only the Group title and progress are shown.
+  expect(html).not.toContain('class="brief-text"');
+  expect(html).not.toContain("Make a plan.");
   // The footer's language switch is the only allowed button and form-free markup.
   for (const fragment of [group.id, "/g/", "<form", "data-group-page", "Sign in to join", "data-task-action"])
     expect(html).not.toContain(fragment);
@@ -182,7 +185,7 @@ test("all Members see the Lecturer banner and have an independent name prompt; o
   const nonMember = await devLogin(testApp, "Visitor");
   const page = async (cookie?: string) => (await request("GET", group.page, cookie)).text();
   const leaderBefore = await page(group.leader);
-  expect(leaderBefore).toContain("title, due date, Brief, Tasks, Effort bar, Receipt, Evidence links, and change log");
+  expect(leaderBefore).toContain("title, due date, Tasks, Effort bar, Receipt, Evidence links, and change log");
   expect(leaderBefore).toContain("Turn on</button>");
 
   const url = (await group.toggle(true)).url!;
