@@ -633,6 +633,11 @@ button {
   align-items: center;
 }
 
+.actions form {
+  display: flex;
+  margin: 0;
+}
+
 .button {
   --b-bg: var(--surface);
   --b-ink: var(--ink);
