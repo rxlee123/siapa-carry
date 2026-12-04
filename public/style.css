@@ -221,6 +221,7 @@ a:hover {
 }
 
 .header-inner {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -353,6 +354,19 @@ a:hover {
   background: var(--paper);
   color: var(--ink);
   box-shadow: var(--lift-lg);
+}
+
+@media (max-width: 640px) {
+  .settings-menu {
+    position: static;
+  }
+
+  .settings-panel {
+    left: 16px;
+    right: 16px;
+    top: calc(100% + 8px);
+    width: auto;
+  }
 }
 
 .settings-title {
