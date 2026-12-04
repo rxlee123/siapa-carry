@@ -70,6 +70,9 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.get("/fonts/plus-jakarta-sans-latin.woff2", serveStatic({ root: PUBLIC_DIR }));
   app.get("/fonts/shantell-sans-latin.woff2", serveStatic({ root: PUBLIC_DIR }));
   app.get("/fonts/atkinson-hyperlegible-next-latin.woff2", serveStatic({ root: PUBLIC_DIR }));
+  app.get("/fonts/atkinson-hyperlegible-mono-latin.woff2", serveStatic({ root: PUBLIC_DIR }));
+  app.get("/fonts/kalam-latin-400.woff2", serveStatic({ root: PUBLIC_DIR }));
+  app.get("/fonts/kalam-latin-700.woff2", serveStatic({ root: PUBLIC_DIR }));
 
   app.route("/", healthzRoute);
   app.route("/", landingRoute);

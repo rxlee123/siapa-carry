@@ -128,7 +128,10 @@ export function ReceiptPage({ receipt, card, t, locale, account }: ReceiptPagePr
             <textarea id="receipt-copy-text" rows={8} readonly data-receipt-text>{formatReceiptText(receipt, t, locale)}</textarea>
           </div>
         </div>
-        <ReceiptContent receipt={receipt} t={t} locale={locale} />
+        <div class="receipt">
+          <ReceiptContent receipt={receipt} t={t} locale={locale} />
+          <div class="r-barcode" aria-hidden="true" />
+        </div>
       </article>
     </Layout>
   );

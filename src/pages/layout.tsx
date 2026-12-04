@@ -30,9 +30,9 @@ export function Layout({ locale, t, account, hideAccountNav, title, moduleScript
       <body>
         <header class="site-header">
           <div class="container header-inner">
-            <a class="brand" href="/">
-              <img class="brand-icon" src="/icon.svg" alt="" width={28} height={28} />
-              <span>{instance.name}</span>
+            <a class="brand brand-label" href="/">
+              <span class="brand-caption" aria-hidden="true">Name</span>
+              <span class="brand-name">{instance.name}</span>
             </a>
             <div class="header-actions">
               <button
